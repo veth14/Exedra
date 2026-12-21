@@ -1,0 +1,106 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createServer } from "node:net";
+import assert from "node:assert/strict";
+
+const directory = await mkdtemp(path.join(tmpdir(), "exedra-verify-"));
+const port = await new Promise((resolve, reject) => {
+  const server = createServer();
+  server.on("error", reject);
+  server.listen(0, "127.0.0.1", () => {
+    const address = server.address();
+    server.close(() => resolve(address.port));
+  });
+});
+const base = "http://127.0.0.1:" + port;
+const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+  env: { ...process.env, EXEDRA_DATA_DIR: directory }, stdio: "pipe", windowsHide: true,
+});
+let output = "";
+child.stdout.on("data", b => { output += b; });
+child.stderr.on("data", b => { output += b; });
+async function request(route, method = "GET", body, cookie) {
+  return fetch(base + route, { method, headers: { Origin: base, ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}) });
+}
+try {
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request("/api/session")).ok) { ready = true; break; } } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert(ready, "Server did not start: " + output);
+  assert.equal((await request("/api/workspace")).status, 401);
+  const setup = await request("/api/session", "POST", { action: "setup", name: "Pilot Admin", email: "admin@example.test", password: "test-password-1234" });
+  assert.equal(setup.status, 200);
+  const admin = setup.headers.get("set-cookie").split(";")[0];
+  assert.equal((await request("/api/session", "POST", { action: "setup", name: "Other", email: "other@example.test", password: "test-password-1234" })).status, 400);
+  assert.equal((await request("/api/staff", "POST", { name: "Pilot HR", email: "hr@example.test", password: "test-password-1234", role: "HR" }, admin)).status, 200);
+  const login = await request("/api/session", "POST", { action: "login", email: "hr@example.test", password: "test-password-1234" });
+  assert.equal(login.status, 200);
+  const hr = login.headers.get("set-cookie").split(";")[0];
+  const workspace = await (await request("/api/workspace", "GET", undefined, admin)).json();
+  workspace.data.assessments[0].office = "Pilot office";
+  assert.equal((await request("/api/workspace", "PUT", workspace, hr)).status, 200);
+  assert.equal((await request("/api/workspace", "PUT", workspace, admin)).status, 409);
+
+  let state = await (await request("/api/workspace", "GET", undefined, admin)).json();
+  async function save(expected = 200) {
+    const response = await request("/api/workspace", "PUT", state, admin);
+    assert.equal(response.status, expected);
+    if (response.ok) state.version = (await response.json()).version;
+  }
+  state.data.assessments[0].office = "Pilot office";
+  const plan = state.data.annualPlans[0];
+  const roles = ["Prepared by · L&D Interventions Unit", "Certified correct · HR Management Section",
+    "Noted by · GAD-TWG", "Noted by · Administrative Division", "Allotment confirmed · Budget Section and Financial Division",
+    "Approved by · Regional Director / Assistant Secretary"];
+  plan.ready = true;
+  plan.signatures = Object.fromEntries(roles.map(role => [role, { name: "Pilot signatory", date: "2027-01-01" }]));
+  await save();
+
+  state.data.speakers.push({ id: 900, name: "Pilot Speaker", organization: "LTO", expertise: "Records", contact: "speaker@example.test" });
+  const profile = { id: 901, reference: "PP-PILOT", planId: plan.id, interventionId: plan.interventions[0].id,
+    proposalId: 1, title: "Records Management Workshop", date: "2027-01-15", venue: "LTO Bulwagan",
+    mode: "Face-to-face", host: "LTO", rationale: "Records training", objectives: "Improve records practice",
+    participants: 28, speakerIds: [900], budget: [{ category: "Training costs", amount: 1000 }], status: "Approved",
+    signedCopy: { name: "signed.pdf", type: "application/pdf", content: Buffer.from("%PDF-1.4 pilot").toString("base64") } };
+  state.data.profiles.push(profile);
+  await save();
+
+  const training = { id: 902, profileId: profile.id, title: profile.title, date: profile.date, venue: profile.venue,
+    time: "9:00 AM – 12:00 PM", status: "Approved", participants: 28 };
+  state.data.trainings.push(training);
+  await save(400);
+  state.data.trainings.pop();
+
+  plan.funding = [{ id: 1, interventionId: profile.interventionId, reference: profile.reference, amount: 1000, date: "2027-01-02", status: "Allocated" }];
+  await save();
+  state.data.trainings.push(training);
+  await save();
+
+  const task = { id: "pilot-task", phase: "Preparation", title: "Confirm venue", done: true, owner: "Pilot Admin", due: "2027-01-10" };
+  state.data.seminars.push({ trainingId: training.id, tasks: [task], participants: [{ id: 1, name: "Pilot Learner", office: "LTO", position: "Officer", attended: true, pre: "2", post: "4", evaluation: "Good", certificate: false }], report: "Pilot report" });
+  state.data.applications.push({ id: 903, trainingId: training.id, learner: "Pilot Learner", objective: "Apply records standards", activities: "Update filing workflow",
+    indicators: "Fewer missing records", resources: "Supervisor support", followUp: "2027-04-15", status: "Agreed", outcome: "" });
+  state.data.rooms[0].readiness = ["Seating and room layout", "Projector and screen", "Audio and microphones", "Power outlets", "Internet access", "Accessibility and safety"]
+    .map((label, index) => ({ id: String(index), label, ready: true }));
+  state.data.rooms[0].checked = true;
+  state.data.rooms[0].checkedAt = "2027-01-10T09:00:00.000Z";
+  state.data.rooms[0].checkedBy = "Pilot Admin";
+  await save();
+
+  state.data.trainings.push({ ...training, id: 904, title: "Duplicate project profile booking" });
+  await save(400);
+  assert.equal((await request("/api/session", "POST", { action: "logout" }, hr)).status, 200);
+  assert.equal((await request("/api/workspace", "GET", undefined, hr)).status, 401);
+  console.log("Workspace checks passed for sign-in, staff permissions, approval and funding gates, session scheduling, duplicate booking prevention, seminars, learner plans, and room checks.");
+} finally {
+  child.kill();
+  await new Promise(resolve => { if (child.exitCode !== null) resolve(); else child.once("exit", resolve); });
+  await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+\n

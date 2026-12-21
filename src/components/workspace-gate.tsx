@@ -1,0 +1,102 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { Staff, WorkspaceData } from "../lib/workspace";
+import { Dialog, DialogHeading } from "./ui/dialog";
+import { DropdownMenu } from "./ui/dropdown-menu";
+
+export type WorkspaceSession = { staff: Staff; data: WorkspaceData; version: number; logout: () => void };
+export function WorkspaceGate({ children }: { children: (session: WorkspaceSession) => ReactNode }) {
+  const [session, setSession] = useState<{ staff: Staff; data: WorkspaceData; version: number } | null>(null);
+  const [mode, setMode] = useState<"loading" | "setup" | "login">("loading");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    try {
+      const response = await fetch("/api/session", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (result.staff) {
+        const workspace = await fetch("/api/workspace", { cache: "no-store" });
+        if (!workspace.ok) throw new Error();
+        setSession({ staff: result.staff, ...await workspace.json() });
+      } else setMode(result.setup ? "setup" : "login");
+    } catch { setError("The workspace could not be opened. Please try again."); setMode("login"); }
+  }
+  useEffect(() => { void Promise.resolve().then(load); }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      const response = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: mode, name: form.get("name"), email: form.get("email"), password: form.get("password") }) });
+      const result = await response.json();
+      if (!response.ok) { setError(result.error || "Sign in failed."); return; }
+      await load();
+    } catch { setError("Connection failed. Please try again."); } finally { setBusy(false); }
+  }
+  async function logout() {
+    try {
+      const response = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+      if (!response.ok) throw new Error();
+      setSession(null); setMode("login"); setError("");
+    } catch { setError("Sign out failed. Please try again."); }
+  }
+  if (session) return <>{error && <p role="alert" className="feedback">{error}</p>}{children({ ...session, logout: () => { void logout(); } })}</>;
+  return <main className="auth-screen"><section className="auth-card">
+    <p className="home-kicker">Exedra · LTO Learning &amp; Development</p>
+    <h1>{mode === "setup" ? "Set up the workspace" : "Staff sign in"}</h1>
+    <p>{mode === "setup" ? "Create the first administrator account for this workspace." : "Use your staff account to open the workspace."}</p>
+    {mode === "loading" ? <p role="status">Opening workspace…</p> : <form onSubmit={submit}>
+      {mode === "setup" && <label className="field-label">Full name<input name="name" required maxLength={100} autoComplete="name"/></label>}
+      <label className="field-label">Work email<input name="email" type="email" required autoComplete="username"/></label>
+      <label className="field-label">Password<input name="password" type="password" required minLength={mode === "setup" ? 12 : undefined} autoComplete={mode === "setup" ? "new-password" : "current-password"}/></label>
+      {mode === "setup" && <small>Use at least 12 characters.</small>}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? "Please wait…" : mode === "setup" ? "Create administrator account" : "Sign in"}</button>
+    </form>}
+  </section></main>;
+}
+
+export function StaffManager() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [role, setRole] = useState("L&D");
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function refresh() {
+    const response = await fetch("/api/staff", { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load staff accounts.");
+    setStaff((await response.json()).staff);
+  }
+  async function show() { dialog.current?.showModal(); setError(""); try { await refresh(); } catch { setError("Could not load staff accounts."); } }
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/staff", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(values)) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      form.reset(); await refresh();
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not create account."); } finally { setBusy(false); }
+  }
+  return <><button className="secondary" onClick={() => { void show(); }}>Staff accounts</button>
+    <Dialog dialogRef={dialog} onClose={() => setError("")}><div className="dialog-form">
+      <DialogHeading icon="ID" title="Staff accounts" description="Create accounts for authorized workspace staff."/>
+      <div className="dialog-body">
+      <ul className="staff-list">{staff.map(s => <li key={s.id}><strong>{s.name}</strong><small>{s.email} · {s.role}</small></li>)}</ul>
+      <form className="staff-form" onSubmit={add}>
+        <h3>Create an account</h3>
+        <label className="field-label">Full name<input name="name" required/></label>
+        <label className="field-label">Work email<input name="email" type="email" required/></label>
+        <label className="field-label">Temporary password<input name="password" type="password" minLength={12} required autoComplete="new-password"/></label>
+        <DropdownMenu variant="select" label="Role" name="role" value={role} onChange={setRole}
+          options={["L&D", "HR", "Admin"].map(v => ({ value: v, label: v }))}/>
+        <button className="primary" disabled={busy}>Create account</button>
+        {error && <p role="alert" className="form-error">{error}</p>}
+      </form></div>
+    </div></Dialog>
+  </>;
+}
+
+\n

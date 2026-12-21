@@ -1,0 +1,139 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createServer } from "node:net";
+import assert from "node:assert/strict";
+
+const directory = await mkdtemp(path.join(tmpdir(), "exedra-ui-"));
+async function port() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => { const address = server.address(); server.close(() => resolve(address.port)); });
+  });
+}
+const appPort = await port(), debugPort = await port();
+const base = "http://127.0.0.1:" + appPort;
+const edgePath = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const browserPath = existsSync(edgePath) ? edgePath : "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(appPort)],
+  { env: { ...process.env, EXEDRA_DATA_DIR: path.join(directory, "db") }, stdio: "pipe", windowsHide: true });
+let browser, socket, browserLog = "";
+async function waitFor(url) {
+  for (let i = 0; i < 80; i++) {
+    try { const response = await fetch(url); if (response.ok) return response; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error("Timeout waiting for " + url + " " + browserLog);
+}
+try {
+  await waitFor(base + "/api/session");
+  browser = spawn(browserPath, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+    "--remote-debugging-port=" + debugPort, "--user-data-dir=" + path.join(directory, "browser"), "about:blank"],
+    { windowsHide: true, stdio: "pipe" });
+  browser.stderr.on("data", chunk => { browserLog += chunk; });
+  browser.on("error", error => { browserLog += error.message; });
+  await waitFor("http://127.0.0.1:" + debugPort + "/json/version");
+  const targets = await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json();
+  socket = new WebSocket(targets.find(target => target.type === "page").webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let next = 0;
+  const pending = new Map();
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id); pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
+    }
+  };
+  function send(method, params = {}) {
+    return new Promise((resolve, reject) => { const id = ++next; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
+  }
+  async function evaluate(expression) {
+    const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    return result.result.value;
+  }
+  async function waitText(text) {
+    for (let i = 0; i < 100; i++) {
+      if (await evaluate("document.body.innerText.includes(" + JSON.stringify(text) + ")")) return;
+      await new Promise(resolve => setTimeout(resolve, 120));
+    }
+    throw new Error("Missing page text " + text);
+  }
+  async function capture(name) {
+    await writeFile(path.join(tmpdir(), "exedra-" + name + "-verified.png"),
+      Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  }
+  async function fill(selector, value) {
+    await evaluate("(()=>{const e=document.querySelector(" + JSON.stringify(selector) + ");if(!e)throw new Error('Missing field '+" + JSON.stringify(selector) + ");const setter=Object.getOwnPropertyDescriptor(e.constructor.prototype,'value').set;setter.call(e," + JSON.stringify(value) + ");e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  }
+  async function submitDialog() {
+    await evaluate("document.querySelector('.dialog-form').requestSubmit()");
+  }
+  async function page(name) {
+    await evaluate("[...document.querySelectorAll('nav button')].find(b => b.innerText.trim().includes('More')).click()");
+    await new Promise(resolve => setTimeout(resolve, 150));
+    await evaluate("[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ").click()");
+    await waitText(name === "Learning application plans" ? "Follow-up after training" : name);
+  }
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: base });
+  await waitText("Set up the workspace");
+  await evaluate("document.querySelector('[name=name]').value='Pilot Admin'; document.querySelector('[name=email]').value='admin@example.test'; document.querySelector('[name=password]').value='test-password-1234'; document.querySelector('form').requestSubmit()");
+  await waitText("Today’s work");
+  await page("Project profiles"); await capture("profiles");
+  await page("Implementation plans"); await capture("implementation");
+  await page("Learning application plans"); await capture("applications");
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add learner plan').click()");
+  await fill('[name=learner]', "Pilot Learner");
+  await fill('[name=objective]', "Apply the training at work");
+  await fill('[name=activities]', "Update the team procedure");
+  await fill('[name=indicators]', "Updated procedure is in use");
+  await submitDialog(); await waitText("Pilot Learner");
+  await page("Speakers"); await capture("speakers");
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add first speaker').click()");
+  await fill('[name=name]', "Pilot Speaker"); await fill('[name=organization]', "LTO"); await fill('[name=expertise]', "Records management");
+  await submitDialog(); await waitText("Pilot Speaker");
+  await page("Attendance"); await capture("attendance");
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add first participant').click()");
+  await fill('[name=name]', "Pilot Learner"); await fill('[name=office]', "Central Office"); await fill('[name=position]', "Officer");
+  await evaluate("(()=>{const e=document.querySelector('[name=attended]');e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await submitDialog(); await waitText("Pilot Learner");
+  await page("Assessments"); await capture("assessments");
+  await page("Certificates & reports"); await capture("certificates");
+  await page("Room controls"); await capture("rooms");
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Check room readiness').click()");
+  await evaluate("document.querySelectorAll('.dialog-form input[type=checkbox]').forEach(e=>{e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})");
+  await submitDialog(); await waitText("Ready");
+  const layout = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth, menuOpen:document.querySelector('[role=menu][popover]:popover-open')!==null})");
+  assert(layout.scroll <= layout.viewport, "Wide page overflows at desktop size");
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await new Promise(resolve => setTimeout(resolve, 250));
+  const phone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth, header:(()=>{const h=document.querySelector('.header-inner').getBoundingClientRect(),a=document.querySelector('.header-actions').getBoundingClientRect(),c=document.querySelector('.account').getBoundingClientRect(),b=document.querySelector('.header-actions .secondary').getBoundingClientRect();return {y:h.y,height:h.height,actions:{x:a.x,y:a.y,width:a.width,height:a.height,display:getComputedStyle(document.querySelector('.header-actions')).display,direction:getComputedStyle(document.querySelector('.header-actions')).flexDirection,wrap:getComputedStyle(document.querySelector('.header-actions')).flexWrap},account:{x:c.x,y:c.y,width:c.width,height:c.height},button:{x:b.x,y:b.y,width:b.width,height:b.height}}})()})");
+  assert(phone.scroll <= phone.viewport, "Room controls page overflows on mobile");
+  assert(phone.header.account.y >= phone.header.y && phone.header.button.y >= phone.header.y &&
+    phone.header.account.y + phone.header.account.height <= phone.header.y + phone.header.height &&
+    phone.header.button.y + phone.header.button.height <= phone.header.y + phone.header.height,
+    "Mobile account controls are clipped by the header");
+  await capture("rooms-mobile");
+  console.log("Screen checks passed for every page from project profiles through room controls at desktop and room controls on mobile. " +
+    JSON.stringify({ desktop: layout, mobile: phone }));
+} catch (error) {
+  console.error(error);
+  throw error;
+} finally {
+  socket?.close();
+  const browserName = path.basename(directory);
+  const stopBrowser = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "$p=Get-CimInstance Win32_Process | Where-Object {$_.Name -eq 'msedge.exe' -and $_.CommandLine -match '--remote-debugging-port=" + debugPort + "' -and $_.CommandLine -match '" + browserName + "'}; foreach($x in $p){taskkill.exe /PID $x.ProcessId /T /F | Out-Null}",
+  ], { stdio: "ignore", windowsHide: true });
+  await new Promise(resolve => stopBrowser.once("close", resolve));
+  browser?.kill(); server.kill();
+  await new Promise(resolve => setTimeout(resolve, 400));
+  await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+\n

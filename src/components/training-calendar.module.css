@@ -1,0 +1,204 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+  gap: 18px;
+  align-items: start;
+}
+.calendar, .agenda, .document {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.calendar { overflow: hidden; }
+.toolbar, .monthControls, .arrows, .views, .legend, .status, .document, .documentActions {
+  display: flex;
+  align-items: center;
+}
+.toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 20px;
+}
+.monthControls { gap: 12px; flex-wrap: wrap; }
+.monthControls h2, .agendaHeading h2, .document h2 {
+  margin: 0;
+  color: var(--deep);
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+.monthControls h2 { font-size: clamp(21px, 2vw, 30px); }
+.arrows { gap: 4px; }
+.arrows button, .todayButton, .views button, .reset, .documentActions button {
+  border: 1px solid #cbd7e7;
+  background: white;
+  color: var(--deep);
+  border-radius: 7px;
+  font-weight: 600;
+}
+.arrows button { display: grid; place-items: center; width: 34px; height: 36px; }
+.todayButton, .reset { min-height: 36px; padding: 6px 11px; font-size: 13px; }
+.arrows button:hover, .todayButton:hover, .reset:hover, .documentActions button:hover { background: #eaf1ff; }
+.views { gap: 3px; padding: 3px; border-radius: 8px; background: #edf1f7; }
+.views button { padding: 6px 12px; border-color: transparent; background: transparent; font-size: 13px; }
+.views button[aria-pressed="true"] { background: white; border-color: #d5deeb; box-shadow: 0 1px 3px #18263814; color: var(--blue); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+.weekday {
+  padding: 10px 3px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  background: #f4f6fa;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.cell {
+  min-width: 0;
+  min-height: 104px;
+  padding: 6px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: white;
+}
+.outside { background: #f5f6f8; }
+.outside .dayNumber { color: #687588; }
+.selectedCell { background: #edf3ff; box-shadow: inset 0 0 0 1px #8ca9e2; }
+.dayNumber {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dayNumber:hover { background: #e2ebff; }
+.currentDay { background: var(--blue); color: white; }
+.currentDay:hover { background: var(--deep); }
+.events { display: grid; gap: 4px; margin-top: 4px; }
+.mobileDots { display: none; }
+.mobileAgendaLink { display: none; }
+.approved { --status-ink: #175b42; --status-bg: #e4f2eb; --status-line: #358565; }
+.pending { --status-ink: #80520c; --status-bg: #fff0d7; --status-line: #b77c20; }
+.draft { --status-ink: #485b78; --status-bg: #e9eef6; --status-line: #7186a5; }
+.event {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-left: 3px solid var(--status-line);
+  border-radius: 4px;
+  background: var(--status-bg);
+  color: var(--status-ink);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.event i { display: none; }
+.event:hover { filter: brightness(.96); }
+.legend { flex-wrap: wrap; gap: 12px; padding: 13px 20px; }
+.status { display: inline-flex; gap: 5px; color: var(--status-ink); font-size: 12px; font-weight: 600; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--status-line); flex: none; }
+.agenda { padding: 18px; }
+.agendaHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kicker { margin: 0 0 4px; color: var(--blue); font-size: 12px; font-weight: 700; }
+.agendaHeading h2 { font-size: 23px; }
+.count { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 7px; background: #e8efff; color: var(--blue); font-weight: 700; font-size: 13px; }
+.filter { margin: 17px 0; }
+.reset { margin-top: 10px; }
+.agendaList { border-top: 1px solid var(--line); }
+.agendaItem {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  padding: 14px 0;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+}
+.agendaItem:last-child { border-bottom: 0; padding-bottom: 0; }
+.agendaItem:hover .agendaCopy > strong { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.agendaItem > svg { color: var(--muted); width: 16px; }
+.dateTile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 46px;
+  border: 1px solid #cbd9ef;
+  border-radius: 7px;
+  background: #edf3ff;
+  color: var(--deep);
+}
+.dateTile small { font-size: 10px; font-weight: 700; }
+.dateTile strong { font-size: 20px; line-height: 1.15; }
+.agendaCopy { display: grid; gap: 3px; }
+.agendaCopy > strong { font-size: 15px; line-height: 1.35; }
+.agendaCopy > small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.agendaCopy .status { margin-top: 3px; }
+.empty { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 15px 0 0; }
+.document { grid-column: 1 / -1; flex-wrap: wrap; gap: 14px; padding: 16px 20px; }
+.documentIcon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border: 1px solid #cbd9ef; border-radius: 10px; background: #eaf1ff; color: var(--blue); }
+.documentCopy { flex: 1; min-width: 0; }
+.document h2 { font-size: 19px; }
+.document p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.documentActions { gap: 8px; flex-wrap: wrap; }
+.documentActions button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.documentActions button:disabled { opacity: .55; cursor: default; }
+.documentList { flex-basis: 100%; border-top: 1px solid var(--line); }
+.documentList button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--deep);
+  background: white;
+}
+.documentList button span { margin-left: auto; color: var(--muted); font-size: 13px; }
+.agendaView .calendar, .agendaView .agenda { grid-column: 1 / -1; }
+.agendaView .agendaList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+@media (max-width: 1100px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .agendaList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+}
+@media (max-width: 600px) {
+  .workspace { gap: 12px; }
+  .toolbar { padding: 13px 10px; gap: 10px; }
+  .monthControls { gap: 7px; }
+  .arrows button { width: 30px; height: 32px; }
+  .monthControls h2 { font-size: 19px; }
+  .cell { min-height: 56px; padding: 3px 1px; display: grid; justify-items: center; align-content: start; }
+  .dayNumber { width: 34px; height: 34px; font-size: 13px; }
+  .events { display: none; }
+  .mobileDots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  .mobileDots i { width: 7px; height: 7px; border-radius: 50%; background: var(--status-line); }
+  .mobileAgendaLink { display: flex; align-items: center; gap: 6px; margin: 0 10px 10px; padding: 7px 10px; border: 1px solid #cbd7e7; border-radius: 7px; color: var(--blue); background: white; font-weight: 600; font-size: 13px; }
+  .legend { gap: 9px; padding: 10px; }
+  .agenda { padding: 14px; }
+  .agendaList, .agendaView .agendaList { grid-template-columns: 1fr; }
+  .document { flex-wrap: wrap; padding: 14px; gap: 10px; }
+  .documentActions { width: 100%; }
+}

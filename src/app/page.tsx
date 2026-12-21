@@ -1,9 +1,21 @@
 "use client";
-
 import Image from "next/image";
 import { useRef, useState, type FormEvent } from "react";
-
-type IconName = "grid" | "calendar" | "book" | "check" | "file" | "users" | "pin" | "clock" | "arrow" | "plus" | "chevron" | "more" | "close";
+import { DropdownMenu } from "../components/ui/dropdown-menu";
+import { DatePicker } from "../components/ui/date-picker";
+import { Dialog, DialogHeading } from "../components/ui/dialog";
+import { TrainingCalendar } from "../components/training-calendar";
+import { TrainingNeeds } from "../components/training-needs";
+import { AnnualPlans } from "../components/annual-plans";
+import { PlanningCalendar } from "../components/planning-calendar";
+import { ProjectProfiles, profileFunding } from "../components/project-profiles";
+import { Operations } from "../components/operations";
+import { WorkspaceGate, StaffManager, type WorkspaceSession } from "../components/workspace-gate";
+import { useWorkspaceSave } from "../components/use-workspace-save";
+import { downloadFile, storeFile, newRecordId, implementationChecklist, type ProjectProfile, type WorkspaceData } from "../lib/workspace";
+import { planStatus, type CriticalActivity } from "../lib/annual-plan";
+import type { Training } from "../lib/training";
+type IconName = "grid" | "calendar" | "book" | "check" | "file" | "users" | "pin" | "clock" | "arrow" | "plus" | "chevron" | "more" | "close" | "search";
 const paths: Record<IconName, React.ReactNode> = {
   grid: <><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>,
@@ -18,207 +30,268 @@ const paths: Record<IconName, React.ReactNode> = {
   chevron: <path d="m9 6 6 6-6 6"/>,
   more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
+  search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
 };
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-type Training = { id: number; title: string; date: string; venue: string; time: string; status: "Approved" | "Pending" | "Draft"; participants: number };
-const initial: Training[] = [
-  { id: 1, title: "Records Management Workshop", date: "2027-01-14", venue: "LTO Bulwagan", time: "9:00 AM – 12:00 PM", status: "Approved", participants: 28 },
-  { id: 2, title: "Public Service Ethics", date: "2027-01-21", venue: "LTO Conference Room", time: "1:00 PM – 4:00 PM", status: "Pending", participants: 32 },
-  { id: 3, title: "Digital Records Orientation", date: "2027-02-04", venue: "LTO Bulwagan", time: "9:00 AM – 12:00 PM", status: "Approved", participants: 26 },
-];
+function dateParts(date: string) {
+  const d = new Date(date + "T12:00:00");
+  return { month: d.toLocaleDateString("en-PH", { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0"), full: d.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) };
+}
+function timeMinutes(value: string) {
+  const matches = [...value.matchAll(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/gi)];
+  if (matches.length < 2) return null;
+  return matches.slice(0, 2).map(match => {
+    let hour = Number(match[1]) % 12;
+    if (match[3].toUpperCase() === "PM") hour += 12;
+    return hour * 60 + Number(match[2] || "0");
+  }) as [number, number];
+}
+function venueTimeConflict(trainings: Training[], venue: string, date: string, time: string) {
+  const proposed = timeMinutes(time);
+  return trainings.find(t => {
+    if (t.date !== date || t.venue.trim().toLowerCase() !== venue.trim().toLowerCase() || t.status === "Draft") return false;
+    const existing = timeMinutes(t.time);
+    return !proposed || !existing || (proposed[0] < existing[1] && proposed[1] > existing[0]);
+  });
+}
+function Status({ status }: { status: Training["status"] }) {
+  return <span className={"status " + status.toLowerCase()}><i />{status}</span>;
+}
+function TrainingDirectory({ items, onOpen }: { items: Training[]; onOpen: (id: number) => void }) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"All" | Training["status"]>("All");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const detailPanel = useRef<HTMLElement>(null);
+  const term = query.trim().toLowerCase();
+  const visible = items.filter(t =>
+    (filter === "All" || t.status === filter) &&
+    (!term || (t.title + " " + t.venue).toLowerCase().includes(term))
+  );
+  const current = visible.find(t => t.id === selectedId) ?? visible[0];
+  function selectTraining(id: number) {
+    setSelectedId(id);
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      detailPanel.current?.focus({ preventScroll: true });
+      detailPanel.current?.scrollIntoView({ block: "nearest" });
+    }
+  }
+  return <section className="training-browser" aria-label="Training records">
+    <div className="browser-list">
+      <div className="browser-tools">
+        <div className="browser-list-heading"><h2>Training records</h2><span>{visible.length} of {items.length}</span></div>
+        <label className="browser-search"><Icon name="search" size={18}/><span className="sr-only">Search by training or venue</span>
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search trainings"/>
+        </label>
+        <div className="browser-filter">
+          <DropdownMenu variant="select" label="Status" value={filter} onChange={v => setFilter(v as typeof filter)}
+            options={["All", "Approved", "Pending", "Draft"].map(v => ({ value: v, label: v === "All" ? "All statuses" : v }))}/>
+        </div>
+      </div>
+      <div className="browser-records">
+        {visible.map(t => <button key={t.id} className={"browser-record" + (current?.id === t.id ? " is-selected" : "")} aria-pressed={current?.id === t.id} onClick={() => selectTraining(t.id)}>
+          <span className="record-date">{dateParts(t.date).full}</span>
+          <strong>{t.title}</strong>
+          <span className="record-meta"><span className="record-venue">{t.venue}</span><Status status={t.status}/></span>
+        </button>)}
+        {!visible.length && <div className="directory-empty"><p>No trainings match your search or filter.</p><button className="text-action" onClick={() => { setQuery(""); setFilter("All"); }}>Clear search and filter</button></div>}
+      </div>
+    </div>
+    <section className="browser-detail" ref={detailPanel} tabIndex={-1} aria-label="Selected training">
+      {current ? <div className="detail-content" key={current.id}>
+        <div className="detail-banner">
+          <div className="detail-topline"><span>Training details</span><Status status={current.status}/></div>
+          <div className="detail-title-row">
+            <div className="detail-date" aria-label={dateParts(current.date).full}>
+              <span>{dateParts(current.date).month}</span><strong>{dateParts(current.date).day}</strong><small>{current.date.slice(0, 4)}</small>
+            </div>
+            <h2>{current.title}</h2>
+          </div>
+        </div>
+        <div className="detail-body">
+          <h3>Session information</h3>
+          <dl className="detail-facts">
+            <div><dt><Icon name="clock" size={18}/>Time</dt><dd>{current.time}</dd></div>
+            <div><dt><Icon name="pin" size={18}/>Venue</dt><dd>{current.venue}</dd></div>
+            <div><dt><Icon name="users" size={18}/>Participants</dt><dd>{current.participants}</dd></div>
+          </dl>
+          <div className="detail-action">
+            <button className="primary" onClick={() => onOpen(current.id)}>{current.status === "Pending" ? "Review proposal" : "Open training record"} <Icon name="arrow" size={18}/></button>
+          </div>
+        </div>
+      </div> : <p className="empty">Select a training to see its details.</p>}
+    </section>
+  </section>;
+}
+
+
 const nav: { label: string; icon: IconName }[] = [
   { label: "Overview", icon: "grid" }, { label: "Trainings", icon: "book" },
   { label: "Calendar", icon: "calendar" }, { label: "Training needs", icon: "check" },
   { label: "Annual plans", icon: "file" },
 ];
-const extras = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
-const homeTasks = [
-  { title: "Review training needs", description: "Check employee assessments and development needs.", page: "Training needs" },
-  { title: "Prepare the L&D calendar", description: "Review proposed programs, dates and budgets.", page: "Calendar" },
-  { title: "Review annual plans", description: "Check training proposals and signature status.", page: "Annual plans" },
-  { title: "Track training activities", description: "Open implementation plans and supporting documents.", page: "Implementation plans" },
-  { title: "Follow up on learning", description: "Review learning application plans after training.", page: "Learning application plans" },
-];
-type PlanningDocument = { id: number; name: string; short: string; period: string; status: string; description: string; file?: File };
-const initialDocuments: PlanningDocument[] = [
-  { id: 1, name: "Training Needs Assessment", short: "TNA · Annex A", period: "CY 2027", status: "For review", description: "Employee and supervisor ratings, required competencies, and recommended learning interventions." },
-  { id: 2, name: "Indicative L&D Calendar", short: "Training proposals", period: "CY 2027", status: "Draft", description: "Proposed programs, target participants, schedules, delivery modes and estimated budgets. Calendar inclusion does not authorize spending." },
-  { id: 3, name: "Annual Training Interventions Plan", short: "ATIP · Annex B", period: "CY 2027", status: "Awaiting signature", description: "Annual interventions, cost allocations, tentative schedules and the required signatories." },
-  { id: 4, name: "Implementation Plan", short: "Training activities", period: "CY 2027", status: "In progress", description: "Pre-conduct, actual-conduct and post-conduct tasks, owners and supporting documents for an approved training." },
-  { id: 5, name: "Learning Application Plan", short: "LAP · Annex D", period: "After training", status: "Not started", description: "Learner and supervisor commitments, activities, success indicators, resources and follow-up schedule." },
-];
-function dateParts(date: string) {
-  const d = new Date(date + "T12:00:00");
-  return { month: d.toLocaleDateString("en-PH", { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0"), full: d.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) };
-}
-function DateTile({ date }: { date: string }) {
-  const d = dateParts(date);
-  return <div className="date-tile"><span>{d.month}</span><strong>{d.day}</strong></div>;
-}
-function Status({ status }: { status: Training["status"] }) {
-  return <span className={"status " + status.toLowerCase()}><i />{status}</span>;
-}
-function DocumentList({ documents, onOpen }: { documents: PlanningDocument[]; onOpen: (id: number) => void }) {
-  return <div className="document-list">
-    {documents.map(doc => <button className="document-row" key={doc.id} onClick={() => onOpen(doc.id)}>
-      <span className="document-icon"><Icon name="file" size={20}/></span>
-      <span className="document-name"><strong>{doc.name}</strong><small>{doc.short} · {doc.period}</small></span>
-      <span className={"doc-status " + (doc.status === "For review" ? "review" : "")}>{doc.status}</span>
-      <span className="row-arrow"><Icon name="chevron" size={17}/></span>
-    </button>)}
-  </div>;
-}
-
-function TrainingList({ items, onOpen }: { items: Training[]; onOpen: (id: number) => void }) {
-    return <div className="training-list">
-      {items.length === 0 && <p className="empty">There are no training records here yet.</p>}
-      {items.map(t => <button className="training-row" key={t.id} onClick={() => onOpen(t.id)}>
-        <DateTile date={t.date} />
-        <span className="row-title"><strong>{t.title}</strong><small><Icon name="pin" size={15}/>{t.venue}</small></span>
-        <Status status={t.status}/><span className="row-arrow"><Icon name="chevron" size={18}/></span>
-      </button>)}
-    </div>;
-  }
-
-export default function Home() {
-  const [trainings, setTrainings] = useState(initial);
-  const [documents, setDocuments] = useState(initialDocuments);
+const extras = ["Project profiles", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+const hrPages = ["Overview", "Trainings", "Training needs", "Learning application plans", "Attendance", "Assessments", "Certificates & reports"];
+const ldPages = ["Overview", "Trainings", "Calendar", "Annual plans", ...extras.filter(p => p !== "Learning application plans")];
+const operationPages = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+export default function Home() { return <WorkspaceGate>{session => <Workspace session={session}/>}</WorkspaceGate>; }
+function Workspace({ session }: { session: WorkspaceSession }) {
+  const [data, setData] = useState(session.data);
+  const save = useWorkspaceSave(data, session.version);
+  const update = (patch: Partial<WorkspaceData>) => setData(old => ({ ...old, ...patch }));
   const [page, setPage] = useState("Overview");
-  const [menu, setMenu] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
-  const [modal, setModal] = useState<"new" | "detail" | "upload" | "document" | null>(null);
-  const [selectedDocument, setSelectedDocument] = useState<number | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [notice, setNotice] = useState("");
+  const [calendarView, setCalendarView] = useState<"planning" | "sessions">("planning");
+  const [year, setYear] = useState(2027);
+  const [calendarDate, setCalendarDate] = useState("");
+  const [modal, setModal] = useState<"detail" | "upload" | "document" | "schedule" | null>(null);
+  const [selected, setSelected] = useState<number>(0);
+  const [profile, setProfile] = useState<ProjectProfile | null>(null);
+  const [date, setDate] = useState("");
+  const [sessionTime, setSessionTime] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const sorted = [...trainings].sort((a, b) => a.date.localeCompare(b.date));
-
-
-  const current = trainings.find(t => t.id === selected);
-  const currentDocument = documents.find(d => d.id === selectedDocument);
-  function go(label: string) { setPage(label); setMenu(false); setMobileNav(false); setNotice(""); }
-  function open(kind: "new" | "detail" | "upload" | "document", id?: number) {
-    setSelected(id ?? null); setSelectedDocument(kind === "document" ? id ?? null : null); setModal(kind);
-    dialog.current?.showModal();
+  const allowed = session.staff.role === "Admin" ? ["Overview", ...nav.slice(1).map(n => n.label), ...extras] : session.staff.role === "HR" ? hrPages : ldPages;
+  function go(label: string) { if (!allowed.includes(label)) return; setPage(label); setMobileNav(false); }
+  function open(kind: NonNullable<typeof modal>, id = 0, p?: ProjectProfile) {
+    setSelected(id); setProfile(p ?? null); setDate(p?.date ?? ""); setSessionTime(""); setError(""); setModal(kind); dialog.current?.showModal();
   }
-  function close() { dialog.current?.close(); setModal(null); }
-  function upload(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const file = data.get("file");
-    const template = initialDocuments.find(d => d.id === Number(data.get("type")));
-    if (!(file instanceof File) || !file.size || !template) return;
-    setDocuments(old => [{ ...template, id: Date.now(), status: "For review", file, period: "Uploaded file" }, ...old]);
-    close(); setPage("Overview"); setNotice("Document added to this preview session.");
+  const current = data.trainings.find(t => t.id === selected);
+  const doc = data.documents.find(d => d.id === selected);
+  const scheduleConflict = profile && date && sessionTime.trim() ? venueTimeConflict(data.trainings, profile.venue, date, sessionTime) : undefined;
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const file = form.get("file");
+    if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024) { setError("Choose a Word or PDF file up to 5 MB."); return; }
+    const type = String(form.get("type"));
+    setBusy(true);
+    try {
+      const stored = await storeFile(file);
+      const template = type === "Training Needs Assessment" ? { short: "TNA · Annex A", description: "Employee and supervisor assessment." } :
+        type === "Annual Training Interventions Plan" ? { short: "ATIP · Annex B", description: "Annual training interventions and signatures." } :
+        { short: "Planning document", description: "Supporting workspace document." };
+      update({ documents: [{ id: newRecordId(), name: type, ...template, period: "Uploaded file", status: "For review", file: stored }, ...data.documents] });
+      dialog.current?.close();
+    } catch { setError("The file could not be read."); } finally { setBusy(false); }
   }
-  function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const title = String(data.get("title")).trim();
-    const venue = String(data.get("venue")).trim();
-    if (!title || !venue) return;
-    setTrainings(old => [...old, { id: Date.now(), title, venue, date: String(data.get("date")), time: "Time to be confirmed", status: "Draft", participants: 0 }]);
-    close(); setPage("Trainings"); setNotice("Training draft saved for this session.");
+  function schedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!profile || !date) { setError("Choose a session date."); return; }
+    if (!profileFunding(profile, data.annualPlans).eligible || data.trainings.some(t => t.profileId === profile.id)) { setError("This profile is not ready for scheduling."); return; }
+    const proposedTime = sessionTime.trim();
+    const proposedRange = timeMinutes(proposedTime);
+    if (!proposedRange || proposedRange[1] <= proposedRange[0]) {
+      setError("Enter a time range such as 9:00 AM – 12:00 PM."); return;
+    }
+    const conflict = venueTimeConflict(data.trainings, profile.venue, date, proposedTime);
+    if (conflict) { setError("This venue is already booked for " + conflict.title + " at that time. Choose another time or venue."); return; }
+    const training: Training = { id: newRecordId(), profileId: profile.id, title: profile.title, date, venue: profile.venue,
+      time: proposedTime, status: "Approved", participants: profile.participants };
+    update({ trainings: [...data.trainings, training] }); dialog.current?.close(); go("Trainings");
   }
-  function approve(id: number) {
-    setTrainings(old => old.map(t => t.id === id ? { ...t, status: "Approved" } : t));
-    close(); setNotice("Proposal marked approved in this preview.");
+  async function logout() {
+    if (await save.flush()) session.logout();
   }
+  const sorted = [...data.trainings].sort((a, b) => a.date.localeCompare(b.date));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Manila" });
+  const upcoming = sorted.filter(t => t.status === "Approved" && t.date >= today);
+  const docs = (name: string) => data.documents.filter(d => d.name === name);
+  const tasks: { title: string; description: string; page: string; count: number }[] = [
+    { title: "Review training needs", description: "Assessments waiting for review", page: "Training needs", count: data.assessments.filter(a => a.status === "For review").length },
+    { title: "Consolidate calendar proposals", description: "Proposals still being prepared", page: "Calendar", count: data.proposals.filter(p => p.status === "Proposed").length },
+    { title: "Review annual plans", description: "Plans awaiting signatures", page: "Annual plans", count: data.annualPlans.filter(p => planStatus(p) === "Awaiting signature").length },
+    { title: "Prepare project profiles", description: "Draft profiles requiring attention", page: "Project profiles", count: data.profiles.filter(p => p.status === "Draft").length },
+    { title: "Complete implementation tasks", description: "Open tasks across approved sessions", page: "Implementation plans", count:
+      data.seminars.reduce((n, s) => n + s.tasks.filter(t => !t.done).length, 0) +
+      data.trainings.filter(t => t.status === "Approved" && !data.seminars.some(s => s.trainingId === t.id)).length * implementationChecklist.length },
+    { title: "Follow up learning plans", description: "Agreed plans due for follow-up", page: "Learning application plans", count: data.applications.filter(a => a.status === "Agreed" && a.followUp <= today).length },
+    { title: "Check training rooms", description: "Rooms waiting for a readiness check", page: "Room controls", count: data.rooms.filter(r => !r.checked).length },
+    { title: "Complete speaker details", description: "Resource speakers without contact information", page: "Speakers", count: data.speakers.filter(s => !s.contact).length },
+  ].filter(t => allowed.includes(t.page));
   return <div className={"app" + (page === "Overview" ? " home-view" : "")}>
-    <header className="site-header">
-      <div className="header-inner">
-        <button className="brand" onClick={() => go("Overview")} aria-label="Exedra overview">
-          <Image src="/lto-seal.png" alt="Land Transportation Office seal" width={52} height={52} priority />
-          <span><strong>Exedra</strong><small>Learning &amp; Development</small></span>
-        </button>
-        <div className="header-actions">
-          <div className="account"><span className="avatar">LD</span><span><b>L&amp;D Office</b><small>Staff workspace</small></span></div>
-        </div>
-      </div>
-      <div id="section-navigation" className="nav-border">
-        <button className="mobile-nav-toggle" aria-expanded={mobileNav} aria-controls="main-navigation" onClick={() => { setMobileNav(!mobileNav); setMenu(false); }}>
-          <Icon name="grid" size={18}/>{mobileNav ? "Close navigation" : "Navigation"}<span>{page}</span>
-        </button>
-        <nav id="main-navigation" className={mobileNav ? "nav-inner mobile-open" : "nav-inner"} aria-label="Main navigation">
-        {nav.map(n => <button key={n.label} className={page === n.label ? "nav-link active" : "nav-link"} aria-current={page === n.label ? "page" : undefined} onClick={() => go(n.label)}><Icon name={n.icon} size={18}/>{n.label}</button>)}
-        <div className="more-wrap">
-          <button className={extras.includes(page) ? "nav-link active" : "nav-link"} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" size={19}/>More</button>
-          {menu && <div className="more-menu">{extras.map(n => <button key={n} onClick={() => go(n)}>{n}</button>)}</div>}
-        </div>
-      </nav></div>
-    </header>
+    <header className="site-header"><div className="header-inner">
+      <button className="brand" onClick={() => go("Overview")} aria-label="Exedra overview">
+        <Image src="/lto-seal.png" alt="Land Transportation Office seal" width={52} height={52} priority/>
+        <span><strong>Exedra</strong><small>Learning &amp; Development</small></span>
+      </button>
+      <div className="header-actions"><div className="account"><span className="avatar">{session.staff.name.slice(0, 2).toUpperCase()}</span>
+        <span><b>{session.staff.name}</b><small>{session.staff.role} workspace</small></span></div>
+        <button className="secondary" onClick={logout}>Sign out</button></div>
+    </div><div className="nav-border">
+      <button className="mobile-nav-toggle" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><Icon name="grid" size={18}/>Navigation <span>{page}</span></button>
+      <nav className={mobileNav ? "nav-inner mobile-open" : "nav-inner"} aria-label="Main navigation">
+        {nav.filter(n => allowed.includes(n.label)).map(n => <button key={n.label} className={page === n.label ? "nav-link active" : "nav-link"} aria-current={page === n.label ? "page" : undefined} onClick={() => go(n.label)}><Icon name={n.icon} size={18}/>{n.label}</button>)}
+        <div className="more-wrap"><DropdownMenu variant="actions" label="More" icon={<Icon name="more" size={19}/>}
+          triggerClassName={extras.includes(page) ? "nav-link active" : "nav-link"} options={extras.filter(p => allowed.includes(p)).map(p => ({ value: p, label: p }))} onChange={go}/></div>
+      </nav>
+    </div></header>
     <main className="main-content">
-      {notice && <div className="feedback" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><Icon name="close" size={16}/></button></div>}
-      {page === "Overview" ? <div className="home-layout">
-        <section className="home-intro">
-          <p className="home-kicker">L&amp;D workspace</p>
-          <h1>Training workspace</h1>
-          <p className="home-description">Choose a task to continue planning, conducting or following up on training.</p>
-          <button className="primary" onClick={() => open("upload")}><Icon name="plus" size={18}/>Upload a document</button>
-          <button className="home-schedule-link" onClick={() => go("Trainings")}>View training schedule <Icon name="arrow" size={17}/></button>
+      <div className="save-indicator" role="status">{save.status === "Saved" ? "All changes saved" : save.status === "Saving" ? "Saving changes…" : save.status === "Conflict" ? "Another staff member updated this workspace. Your changes are still on this screen." : "Changes could not be saved."}
+        {save.status === "Error" && <button className="text-action" onClick={save.retry}>Retry</button>}
+        {save.status === "Conflict" && <button className="text-action" onClick={() => { if (window.confirm("Reload the latest saved workspace? Unsaved changes on this screen will be lost.")) window.location.reload(); }}>Reload saved workspace</button>}</div>
+      {page === "Overview" ? <>
+        <div className="page-heading"><div><p className="home-kicker">{session.staff.role} workspace</p><h1>Today’s work</h1><p className="intro">Review what needs attention and continue your work.</p></div>
+          {session.staff.role === "Admin" && <StaffManager/>}</div>
+        <div className="overview-grid"><section className="work-panel"><div className="work-heading"><div><h2>Work queue</h2><p>Items that need your attention.</p></div></div>
+          {tasks.filter(t => t.count > 0).map(t => <button className="queue-row" key={t.page} onClick={() => { if (t.page === "Calendar") setCalendarView("planning"); go(t.page); }}>
+            <span><strong>{t.title}</strong><small>{t.description}</small></span><span className="queue-end"><b>{t.count}</b><Icon name="arrow" size={20}/></span>
+          </button>)}
+          {!tasks.some(t => t.count > 0) && <div className="work-empty">No outstanding items in your work queue.</div>}
         </section>
-        <section className="task-index" aria-labelledby="task-heading">
-          <div className="task-index-heading"><h2 id="task-heading">Choose a task</h2><span>Training workflow</span></div>
-          <div className="task-index-list">{homeTasks.map((task, index) => <button className="task-index-row" key={task.page} onClick={() => go(task.page)}>
-            <span className="task-index-number">{String(index + 1).padStart(2, "0")}</span>
-            <span className="task-index-copy"><strong>{task.title}</strong><small>{task.description}</small></span>
-            <Icon name="arrow" size={21}/>
-          </button>)}</div>
-        </section>
-      </div> : <>
-        <div className="page-heading">
-          <div><h1>{page}</h1><p className="intro">{page === "Trainings" ? "View and manage your training records." : page === "Calendar" ? "Review proposed training interventions and schedules." : page === "Annual plans" ? "Review annual plans and their signature status." : page === "Training needs" ? "Review employee learning needs before planning training." : "Learning and Development workspace."}</p></div>
-          {page === "Trainings" && <button className="primary" onClick={() => open("new")}><Icon name="plus" size={19}/>Plan a training</button>}
-        </div>
-        {["Training needs", "Calendar", "Annual plans", "Implementation plans", "Learning application plans", "Documents"].includes(page) ?
-          <section className="document-panel module-panel">
-            <div className="workspace-section-heading"><div><h2>{page === "Documents" ? "All planning documents" : page === "Calendar" ? "Indicative L&D Calendar" : page}</h2><p>Open a document to see its details.</p></div></div>
-            <DocumentList documents={documents.filter(d => page === "Documents" || (page === "Training needs" && d.name === "Training Needs Assessment") || (page === "Calendar" && d.name === "Indicative L&D Calendar") || (page === "Annual plans" && d.name === "Annual Training Interventions Plan") || (page === "Implementation plans" && d.name === "Implementation Plan") || (page === "Learning application plans" && d.name === "Learning Application Plan"))} onOpen={id => open("document", id)}/>
-            <button className="panel-link" onClick={() => open("upload")}>Upload a document <Icon name="plus" size={16}/></button>
-          </section> : page === "Trainings" ?
-          <section className="upcoming"><div className="section-heading"><h2>Training records</h2></div>
-            <TrainingList items={sorted} onOpen={id => open("detail", id)}/>
-          </section> :
-          <section className="upcoming"><div className="section-heading"><h2>{page}</h2></div><p className="empty">This area is planned for a later stage.</p><button className="text-action back" onClick={() => go("Overview")}>Back to overview <Icon name="arrow" size={17}/></button></section>}
-      </>}
-      <p className="preview-label">Exedra workspace preview · Sample data</p>
+        <section className="work-panel"><div className="work-heading"><div><h2>Training schedule</h2><p>Scheduled sessions in date order.</p></div><button className="secondary" onClick={() => go("Trainings")}>View trainings</button></div>
+          {upcoming.slice(0, 3).map(t => <button className="queue-row" key={t.id} onClick={() => open("detail", t.id)}><span><strong>{t.title}</strong><small>{dateParts(t.date).full} · {t.venue}</small></span><Status status={t.status}/></button>)}
+          {!upcoming.length && <p className="work-empty">No upcoming sessions scheduled.</p>}
+        </section></div>
+      </> : page === "Training needs" ? <TrainingNeeds assessments={data.assessments} onChange={v => update({ assessments: v })} documents={docs("Training Needs Assessment")} onDocument={id => open("document", id)} onUpload={() => open("upload", 1)}/> :
+      page === "Annual plans" ? <AnnualPlans plans={data.annualPlans} onChange={v => update({ annualPlans: v })} proposals={data.proposals} profiles={data.profiles} initialYear={year}
+        onCalendar={y => { setYear(y); setCalendarView("planning"); go("Calendar"); }} documents={docs("Annual Training Interventions Plan")} onDocument={id => open("document", id)} onUpload={() => open("upload", 3)}/> :
+      page === "Calendar" ? <>
+        <div className="page-heading"><div><h1>Calendar</h1><p className="intro">Review proposed interventions and scheduled sessions.</p></div></div>
+        <div className="calendar-view-switch"><button aria-pressed={calendarView === "planning"} onClick={() => setCalendarView("planning")}>Planning calendar</button>
+          <button aria-pressed={calendarView === "sessions"} onClick={() => setCalendarView("sessions")}>Session schedule</button></div>
+        {calendarView === "planning" ? <PlanningCalendar proposals={data.proposals} onChange={v => update({ proposals: v })} assessments={data.assessments} initialYear={year}
+          activities={data.activities} onActivities={(v: CriticalActivity[]) => update({ activities: v })} documents={docs("Indicative L&D Calendar")}
+          onDocument={id => open("document", id)} onUpload={() => open("upload", 2)} onPlans={y => { setYear(y); go("Annual plans"); }}
+          lockedIds={data.annualPlans.flatMap(p => p.interventions.flatMap(i => i.proposalIds ?? (i.proposalId ? [i.proposalId] : [])))}/> :
+          <TrainingCalendar key={calendarDate + sorted.length} initialDate={calendarDate} items={sorted} onOpen={id => open("detail", id)} documents={docs("Indicative L&D Calendar")}
+            onDocument={id => open("document", id)} onUpload={() => open("upload", 2)}/>}
+      </> : page === "Trainings" ? <>
+        <div className="page-heading"><div><h1>Trainings</h1><p className="intro">Find sessions and review their details.</p></div>
+          {allowed.includes("Project profiles") && <button className="primary" onClick={() => go("Project profiles")}>Open project profiles <Icon name="arrow" size={18}/></button>}</div>
+        <TrainingDirectory items={sorted} onOpen={id => open("detail", id)}/>
+      </> : page === "Project profiles" ? <ProjectProfiles profiles={data.profiles} onChange={v => update({ profiles: v })} plans={data.annualPlans}
+        proposals={data.proposals} trainings={data.trainings} speakers={data.speakers} onSchedule={p => open("schedule", 0, p)} onPlans={() => go("Annual plans")}/> :
+      operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name}/> : null}
     </main>
-    <dialog ref={dialog} onClose={() => setModal(null)} className="dialog">
-      <button className="close-button" onClick={close} aria-label="Close dialog"><Icon name="close"/></button>
-      {modal === "upload" ? <form onSubmit={upload}>
-        <h2>Upload document</h2><p className="dialog-intro">Choose a document type and file. This preview keeps files in the current session only.</p>
-        <label>Document type<select name="type" required defaultValue=""><option value="" disabled>Select a type</option>{initialDocuments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-        <label>File<input name="file" type="file" accept=".doc,.docx,.pdf" required/></label>
-        <div className="dialog-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" type="submit">Add document</button></div>
-      </form> : modal === "document" && currentDocument ? <div>
-        <p className="section-kicker">{currentDocument.short}</p><h2>{currentDocument.name}</h2>
-        <p className="dialog-intro">{currentDocument.description}</p>
-        <dl><div><dt>Period</dt><dd>{currentDocument.period}</dd></div><div><dt>Status</dt><dd>{currentDocument.status}</dd></div>
-        {currentDocument.file && <div><dt>File</dt><dd>{currentDocument.file.name}</dd></div>}</dl>
-        <div className="dialog-actions"><button className="secondary" onClick={close}>Close</button>
-          {currentDocument.file && <button className="primary" onClick={() => {
-            const file = currentDocument.file;
-            if (!file) return;
-            const url = URL.createObjectURL(file);
-            const link = document.createElement("a"); link.href = url; link.download = file.name; link.click();
-            URL.revokeObjectURL(url);
-          }}>Download file</button>}
-        </div>
-      </div> : modal === "new" ? <form onSubmit={create}>
-        <h2>Plan a training</h2><p className="dialog-intro">Start a draft with the basic details.</p>
-        <label>Training name<input name="title" required maxLength={100} placeholder="e.g. Records Management Workshop"/></label>
-        <label>Proposed date<input name="date" type="date" required/></label>
-        <label>Venue<input name="venue" required maxLength={100} placeholder="e.g. LTO Bulwagan"/></label>
-        <div className="dialog-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" type="submit">Save draft</button></div>
-      </form> : modal === "detail" && current ? <div>
-        <p className="section-kicker">Training details</p><h2>{current.title}</h2><Status status={current.status}/>
-        <dl><div><dt>Date</dt><dd>{dateParts(current.date).full}</dd></div><div><dt>Venue</dt><dd>{current.venue}</dd></div><div><dt>Time</dt><dd>{current.time}</dd></div><div><dt>Participants</dt><dd>{current.participants}</dd></div></dl>
-        <div className="dialog-actions"><button className="secondary" onClick={close}>Close</button>{current.status === "Pending" && <button className="primary" onClick={() => approve(current.id)}>Approve proposal</button>}</div>
+    <Dialog dialogRef={dialog} onClose={() => { setModal(null); setError(""); }}>
+      {modal === "upload" ? <form className="dialog-form" onSubmit={upload}>
+        <DialogHeading icon={<Icon name="file"/>} title="Upload document" description="Add a supporting Word or PDF file, up to 5 MB."/>
+        <div className="dialog-body"><DropdownMenu variant="select" label="Document type" name="type" required value={selected ? ({ 1: "Training Needs Assessment", 2: "Indicative L&D Calendar", 3: "Annual Training Interventions Plan" } as Record<number,string>)[selected] : ""}
+          onChange={v => { const key = ["Training Needs Assessment", "Indicative L&D Calendar", "Annual Training Interventions Plan"].indexOf(v) + 1; setSelected(key); }}
+          options={["Training Needs Assessment", "Indicative L&D Calendar", "Annual Training Interventions Plan"]
+            .filter((_, i) => session.staff.role === "Admin" || (session.staff.role === "HR" ? i === 0 : i > 0))
+            .map(v => ({ value: v, label: v }))}/>
+          <label className="field-label">File<input type="file" name="file" accept=".doc,.docx,.pdf" required/></label>
+          {error && <p className="form-error" role="alert">{error}</p>}</div>
+        <div className="dialog-footer"><button type="button" className="secondary" onClick={() => dialog.current?.close()}>Cancel</button><button className="primary" disabled={busy}>Add document</button></div>
+      </form> : modal === "document" && doc ? <div className="dialog-form"><DialogHeading icon={<Icon name="file"/>} title={doc.name} description={doc.description}/>
+        <div className="dialog-body"><dl className="dialog-facts"><div><dt>Period</dt><dd>{doc.period}</dd></div><div><dt>Status</dt><dd>{doc.status}</dd></div>{doc.file && <div><dt>File</dt><dd>{doc.file.name}</dd></div>}</dl></div>
+        <div className="dialog-footer"><button className="secondary" onClick={() => dialog.current?.close()}>Close</button>{doc.file && <button className="primary" onClick={() => downloadFile(doc.file!)}>Download file</button>}</div>
+      </div> : modal === "schedule" && profile ? <form className="dialog-form" onSubmit={schedule}><DialogHeading icon={<Icon name="calendar"/>} title="Schedule training" description={profile.title + " · " + profile.reference}/>
+        <div className="dialog-body"><DatePicker label="Session date" name="session-date" value={date} onChange={setDate}/>
+          <label className="field-label">Session time<input name="time" required value={sessionTime} onChange={e => setSessionTime(e.target.value)} placeholder="e.g. 9:00 AM – 12:00 PM"/></label>
+          {scheduleConflict && <p className="form-error" role="status">Possible venue conflict with {scheduleConflict.title}. Choose another time or venue.</p>}
+          {error && <p role="alert" className="form-error">{error}</p>}</div>
+        <div className="dialog-footer"><button type="button" className="secondary" onClick={() => dialog.current?.close()}>Cancel</button><button className="primary">Schedule session</button></div>
+      </form> : modal === "detail" && current ? <div className="dialog-form"><DialogHeading icon={<Icon name="calendar"/>} title={current.title}/>
+        <div className="dialog-body"><div className="dialog-status"><span>Training status</span><Status status={current.status}/></div>
+          <dl className="dialog-facts"><div><dt>Date</dt><dd>{dateParts(current.date).full}</dd></div><div><dt>Time</dt><dd>{current.time}</dd></div>
+            <div><dt>Venue</dt><dd>{current.venue}</dd></div><div><dt>Participants</dt><dd>{current.participants}</dd></div></dl></div>
+        <div className="dialog-footer"><button className="secondary" onClick={() => dialog.current?.close()}>Close</button>
+          {current.status === "Pending" && allowed.includes("Project profiles") && <button className="primary" onClick={() => { dialog.current?.close(); go("Project profiles"); }}>Review project profiles</button>}</div>
       </div> : null}
-    </dialog>
+    </Dialog>
   </div>;
 }
 
