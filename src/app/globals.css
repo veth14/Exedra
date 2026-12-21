@@ -1063,6 +1063,122 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
   .profile-first-count strong { font-size: 28px; }
   .profile-first-draft > button { width: 100%; }
 }
+
+/* Training operations pages have their own hierarchy and work cues. */
+.ops-work { margin-top: 4px; border-radius: 12px; }
+.ops-page-heading {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: clamp(22px, 2.8vw, 34px) clamp(20px, 3vw, 42px);
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.ops-page-number { align-self: start; padding-top: 2px; color: #c8102e; font-family: Georgia, serif; font-size: 23px; font-weight: 700; }
+.ops-page-title { min-width: 0; }
+.ops-page-title > p { margin: 0 0 6px; color: #52627a; font-size: 10px; font-weight: 750; letter-spacing: .11em; }
+.ops-page-title h2 { margin: 0; color: #182c49; font-size: clamp(26px, 3vw, 36px); line-height: 1.1; letter-spacing: -.045em; }
+.ops-page-title > span { display: block; margin-top: 7px; color: #536277; font-size: 14px; line-height: 1.45; }
+.ops-implementation-plans .ops-page-number, .ops-assessments .ops-page-number { color: #073eac; }
+.ops-learning-application-plans .ops-page-number { color: #a0711f; }
+.ops-room-controls .ops-page-number { color: #2f7655; }
+.ops-session-picker { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 14px; background: #f4f6f9; }
+.ops-session-picker > span { color: #52627a; font-size: 10px; font-weight: 750; letter-spacing: .11em; }
+.implementation-summary {
+  display: grid;
+  grid-template-columns: minmax(220px, .9fr) minmax(120px, 1fr) minmax(210px, .8fr);
+  align-items: center;
+  gap: 22px;
+  padding: 19px clamp(20px, 3vw, 42px);
+  border-bottom: 1px solid var(--line);
+  background: #f6f8fb;
+}
+.implementation-total { display: flex; align-items: center; gap: 12px; }
+.implementation-total > strong { color: #103675; font-family: Georgia, serif; font-size: 34px; line-height: 1; }
+.implementation-total b, .implementation-total span { display: block; }
+.implementation-total b { color: #182c49; font-size: 13px; }
+.implementation-total span { margin-top: 3px; color: #536277; font-size: 11px; }
+.implementation-track { height: 7px; overflow: hidden; border-radius: 10px; background: #dfe5ed; }
+.implementation-track i { display: block; height: 100%; border-radius: inherit; background: #073eac; transition: width .2s ease; }
+.implementation-metrics { display: flex; justify-content: flex-end; gap: 20px; color: #536277; font-size: 11px; }
+.implementation-metrics span { white-space: nowrap; }
+.implementation-metrics b { margin-right: 4px; color: #182c49; font-size: 15px; }
+.implementation-tools { min-height: 54px; padding-block: 10px; }
+.implementation-phase { padding-top: 16px; padding-bottom: 8px; }
+.implementation-phase h3 { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.implementation-phase h3 > span { color: #c8102e; font-family: Georgia, serif; font-size: 14px; }
+.implementation-phase h3 > small { margin-left: auto; color: #6a788a; font-size: 11px; font-weight: 500; }
+.implementation-phase .task-line { padding: 15px 0; border-color: #e8ecf1; }
+.implementation-phase .task-line > label { font-weight: 550; }
+.task-table-head, .implementation-phase .task-line { display: grid; grid-template-columns: minmax(220px, 1.55fr) minmax(130px, .8fr) minmax(150px, .9fr) minmax(115px, .65fr); gap: 14px; }
+.task-table-head { padding: 11px 0 7px; color: #66758a; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.implementation-phase .task-line { align-items: center; }
+.implementation-phase .task-evidence { grid-column: auto; align-self: center; }
+.implementation-phase .task-date { align-self: center; }
+.application-overview {
+  display: grid;
+  grid-template-columns: minmax(130px, .7fr) minmax(140px, .75fr) minmax(120px, .65fr) minmax(220px, 1.6fr);
+  align-items: center;
+  gap: 18px;
+  padding: 18px clamp(20px, 3vw, 42px);
+  color: #35435a;
+  background: #f8f6f0;
+  border-bottom: 1px solid #e9e2d2;
+}
+.application-overview-lead { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 2px 8px; }
+.application-overview-lead > span { grid-column: 1 / -1; color: #78643d; font-size: 10px; font-weight: 750; letter-spacing: .09em; }
+.application-overview-lead strong { color: #273b5c; font-family: Georgia, serif; font-size: 30px; line-height: 1; }
+.application-overview-lead small { color: #687386; font-size: 11px; }
+.application-overview-count { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 8px; padding-left: 14px; border-left: 1px solid #dfd7c6; color: #657083; font-size: 11px; }
+.application-overview-count strong { color: #273b5c; font-family: Georgia, serif; font-size: 25px; }
+.application-overview-count.overdue strong { color: #a23a32; }
+.application-overview > p { margin: 0; color: #657083; font-size: 12px; line-height: 1.5; }
+.application-tools { background: #fff; }
+.participant-summary { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(130px, .8fr) minmax(130px, .8fr); align-items: center; gap: 0; background: #f4f7fc; border-bottom: 1px solid var(--line); }
+.participant-summary > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; min-height: 68px; padding: 16px clamp(18px, 2.5vw, 34px); border-right: 1px solid #dce4ef; }
+.participant-summary > div:last-child { border: 0; }
+.participant-summary > div > span { color: #5c6a7e; font-size: 11px; }
+.participant-summary > div > strong { color: #183b76; font-family: Georgia, serif; font-size: 24px; }
+.participant-summary-lead { display: flex !important; align-items: baseline !important; gap: 12px !important; }
+.participant-summary-lead strong { color: #142f57 !important; font-size: 34px !important; line-height: 1; }
+.participant-summary-lead span { max-width: 130px; color: #536277; line-height: 1.35; }
+.participant-summary-attendance { background: #f6f8fb; }
+.participant-summary-assessments { background: #f3f6fc; }
+.participant-summary-certificates-reports { background: #f8f6f2; }
+.participant-summary-certificates-reports > div > strong { color: #855c20; }
+.participant-tools { background: #fff; }
+.participant-tools > div > strong { color: #182c49; }
+.participant-tools > div > p { margin: 4px 0 0; color: #647187; font-size: 12px; }
+.ops-speakers .ops-overview, .ops-room-controls .ops-overview { background: #f6f8fb; }
+.ops-speakers .ops-overview > div:first-child strong, .ops-room-controls .ops-overview > div:nth-child(2) strong { font-family: Georgia, serif; font-size: 29px; }
+@media (max-width: 900px) {
+  .implementation-summary { grid-template-columns: minmax(170px, .8fr) minmax(120px, 1fr); gap: 13px 18px; }
+  .implementation-metrics { grid-column: 1 / -1; justify-content: flex-start; }
+  .application-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .application-overview > p { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid #dfd7c6; }
+}
+@media (max-width: 650px) {
+  .ops-page-heading { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 21px 17px; }
+  .ops-page-number { font-size: 18px; }
+  .ops-page-heading > button { grid-column: 2; justify-self: start; }
+  .ops-session-picker { grid-template-columns: 1fr; gap: 7px; }
+  .implementation-summary { grid-template-columns: 1fr; gap: 11px; }
+  .implementation-metrics { grid-column: 1; }
+  .application-overview { grid-template-columns: 1fr 1fr; gap: 13px; }
+  .application-overview-lead { grid-column: 1 / -1; }
+  .application-overview-count { padding-left: 0; border-left: 0; }
+  .application-overview > p { grid-column: 1 / -1; }
+  .participant-summary { grid-template-columns: 1fr 1fr; }
+  .participant-summary-lead { grid-column: 1 / -1; border-right: 0 !important; border-bottom: 1px solid #dce4ef; }
+  .participant-summary > div { min-height: 58px; padding: 12px 16px; }
+  .implementation-phase h3 { flex-wrap: wrap; }
+  .implementation-phase h3 > small { width: 100%; margin-left: 24px; }
+  .task-table-head { display: none; }
+  .implementation-phase .task-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .implementation-phase .task-line > label { grid-column: 1 / -1; }
+  .implementation-phase .task-evidence { grid-column: 1 / -1; }
+}
 @media (max-width: 480px) {
   .dialog-heading { padding: 19px 48px 17px 18px; gap: 10px; }
   .dialog-heading-icon { width: 36px; height: 36px; border-radius: 9px; }

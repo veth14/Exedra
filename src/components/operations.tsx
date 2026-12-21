@@ -130,12 +130,25 @@ export function Operations({ page, data, update, staffName }: { page: string; da
   const visibleSpeakers = data.speakers.filter(s => (s.name + " " + s.organization + " " + s.expertise + " " + s.contact).toLowerCase().includes(query.toLowerCase()));
   const visibleRooms = data.rooms.filter(r => (r.name + " " + r.equipment).toLowerCase().includes(query.toLowerCase()));
   const visibleParticipants = record.participants.filter(p => (p.name + " " + p.office + " " + p.position).toLowerCase().includes(query.toLowerCase()));
-  return <section className="work-panel">
-    <div className="work-heading"><div><p className="home-kicker">Training operations</p><h2>{page}</h2>
-      <p>{page === "Implementation plans" ? "Track the work before, during and after each session." : page === "Learning application plans" ? "Record how learners will apply new skills and when to follow up." : page === "Room controls" ? "Maintain room details and record manual readiness checks." : page === "Speakers" ? "Keep a directory of resource speakers and their expertise." : "Manage participant records for each training session."}</p></div>
+  const pageDetails: Record<string, { number: string; section: string; description: string }> = {
+    "Implementation plans": { number: "01", section: "DELIVERY CHECKLIST", description: "Keep preparation, delivery and follow-up work together for each session." },
+    "Learning application plans": { number: "02", section: "AFTER THE TRAINING", description: "Agree how each learner will use the training at work, then record the follow-up." },
+    Speakers: { number: "03", section: "PEOPLE AND RESOURCES", description: "Keep speaker details in one place and link them to project profiles." },
+    Attendance: { number: "04", section: "SESSION RECORD", description: "Register participants and mark who attended the session." },
+    Assessments: { number: "05", section: "LEARNING RESULTS", description: "Record assessment results and participant evaluations for this session." },
+    "Certificates & reports": { number: "06", section: "SESSION CLOSEOUT", description: "Prepare certificates for attendees and complete the training report." },
+    "Room controls": { number: "07", section: "VENUE READINESS", description: "Check rooms and equipment before staff arrive for a training session." },
+  };
+  const details = pageDetails[page] ?? { number: "", section: "TRAINING OPERATIONS", description: "Manage training records and follow-up work." };
+  const participantStatus = page === "Attendance" ? `${record.participants.filter(p => p.attended).length} of ${record.participants.length} attended` :
+    page === "Assessments" ? `${record.participants.filter(p => p.attended && (p.pre || p.post || p.evaluation)).length} with results recorded` :
+    `${record.participants.filter(p => p.attended).length} eligible to receive a certificate`;
+  return <section className={"work-panel ops-work ops-" + page.toLowerCase().replaceAll(/[^a-z]+/g, "-")}>
+    <header className="ops-page-heading"><span className="ops-page-number">{details.number}</span>
+      <div className="ops-page-title"><p>{details.section}</p><h2>{page}</h2><span>{details.description}</span></div>
       {page === "Speakers" && <button className="primary" onClick={() => open("speaker")}>Add speaker</button>}
       {page === "Room controls" && <button className="primary" onClick={() => open("room")}>Add room</button>}
-    </div>
+    </header>
     {page === "Speakers" ? <>
       <div className="ops-overview">
         <div><strong>{data.speakers.length}</strong><span>Resource speakers</span></div>
@@ -179,20 +192,26 @@ export function Operations({ page, data, update, staffName }: { page: string; da
           roomFilter === "Needs attention" ? Boolean(r.checkedAt && !r.checked) : !r.checkedAt)).length && <div className="work-empty">No rooms match these filters.</div>}</>}
     </> :
     !training ? <div className="work-empty">Schedule a training session first.</div> : <>
-      <div className="work-picker">{trainingPicker}</div>
+      <div className="work-picker ops-session-picker"><span>SESSION</span>{trainingPicker}</div>
       {page === "Implementation plans" ? <>
-        <div className="ops-overview">
-          <div><strong>{record.tasks.length ? Math.round(completeTasks / record.tasks.length * 100) : 0}%</strong><span>Complete</span></div>
-          <div><strong>{record.tasks.length - completeTasks}</strong><span>Tasks remaining</span></div>
-          <div><strong>{record.tasks.filter(t => !t.done && t.due && t.due < today).length}</strong><span>Past due</span></div>
+        <div className="implementation-summary">
+          <div className="implementation-total"><strong>{record.tasks.length ? Math.round(completeTasks / record.tasks.length * 100) : 0}%</strong>
+            <div><b>Implementation complete</b><span>{completeTasks} of {record.tasks.length} tasks done</span></div></div>
+          <div className="implementation-track"><i style={{ width: (record.tasks.length ? completeTasks / record.tasks.length * 100 : 0) + "%" }}/></div>
+          <div className="implementation-metrics"><span><b>{record.tasks.length - completeTasks}</b> tasks remaining</span>
+            <span><b>{record.tasks.filter(t => !t.done && t.due && t.due < today).length}</b> past due</span></div>
         </div>
-        <div className="work-summary"><strong>{completeTasks} of {record.tasks.length} tasks complete</strong>
+        <div className="work-summary implementation-tools"><strong>Work by stage</strong>
           <button className="secondary" onClick={() => open("task")}>Add task</button></div>
-        {(["Preparation", "Delivery", "Closure"] as const).map(phase => <div className="work-group" key={phase}><h3>{phase}</h3>
-          {record.tasks.filter(t => t.phase === phase).map(t => <div className="task-line" key={t.id}>
+        {(["Preparation", "Delivery", "Closure"] as const).map((phase, index) => {
+          const phaseTasks = record.tasks.filter(t => t.phase === phase);
+          return <div className="work-group implementation-phase" key={phase}><h3><span>{String(index + 1).padStart(2, "0")}</span>{phase}
+            <small>{phaseTasks.filter(t => t.done).length} of {phaseTasks.length} complete</small></h3>
+          {phaseTasks.length > 0 && <div className="task-table-head" aria-hidden="true"><span>Checklist item</span><span>Owner</span><span>Due date</span><span>Evidence</span></div>}
+          {phaseTasks.map(t => <div className="task-line" key={t.id}>
             <label><input type="checkbox" checked={t.done} onChange={e => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, done: e.target.checked } : x) })}/><span>{t.title}</span></label>
             <input aria-label={"Owner for " + t.title} placeholder="Owner" value={t.owner} onChange={e => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, owner: e.target.value } : x) })}/>
-            <div className="task-date"><DatePicker label="Due date" name={"due-" + t.id} value={t.due} onChange={v => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, due: v } : x) })}/>
+            <div className="task-date"><DatePicker label={"Due date for " + t.title} name={"due-" + t.id} value={t.due} hideLabel onChange={v => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, due: v } : x) })}/>
               {t.due && !t.done && <small className={t.due < today ? "due-label overdue" : t.due <= dueThisWeekUntil ? "due-label soon" : "due-label"}>{t.due < today ? "Past due" : t.due <= dueThisWeekUntil ? "Due this week" : "Scheduled"}</small>}
             </div>
             <div className="task-evidence">
@@ -207,14 +226,16 @@ export function Operations({ page, data, update, staffName }: { page: string; da
                 } catch { setError("The evidence file could not be read."); }
               }}/></label>
             </div>
-          </div>)}</div>)}
+          </div>)}</div>;
+        })}
       </> : page === "Learning application plans" ? <>
-        <div className="ops-overview">
-          <div><strong>{applicationPlans.length}</strong><span>Plans for this training</span></div>
-          <div><strong>{dueSoonPlans.length}</strong><span>Follow-ups due soon</span></div>
-          <div><strong>{overduePlans.length}</strong><span>Follow-ups overdue</span></div>
+        <div className="application-overview">
+          <div className="application-overview-lead"><span>FOLLOW-UP QUEUE</span><strong>{applicationPlans.length}</strong><small>learner plans</small></div>
+          <div className="application-overview-count"><span>Due in the next 14 days</span><strong>{dueSoonPlans.length}</strong></div>
+          <div className={overduePlans.length ? "application-overview-count overdue" : "application-overview-count"}><span>Past due</span><strong>{overduePlans.length}</strong></div>
+          <p>Follow-up is suggested three months after training. Adjust the date to match the agreement with each learner.</p>
         </div>
-        <div className="work-summary"><div><strong>Follow-up after training</strong><p>Plans start three months after this session. Edit the date to match LTO’s agreed follow-up.</p></div>
+        <div className="work-summary application-tools"><div><strong>Learning plans</strong><p>Record the learner’s goal, workplace action and evidence of use.</p></div>
           <button className="primary" onClick={() => open("application")}>Add learner plan</button></div>
         {applicationPlans.map(a => {
           const followUpStatus = a.status === "Followed up" ? "Follow-up complete" : a.followUp < today ? "Follow-up overdue" :
@@ -231,13 +252,16 @@ export function Operations({ page, data, update, staffName }: { page: string; da
         {!applicationPlans.length && <div className="ops-empty"><span className="empty-step">1</span><div><h3>No learner plans yet</h3><p>Add a learner, a workplace objective and a follow-up date to record how the training will be used.</p></div>
           <button className="primary" onClick={() => open("application")}>Create first plan</button></div>}
       </> : <>
-        <div className="ops-overview">
-          <div><strong>{record.participants.length}</strong><span>Registered</span></div>
-          <div><strong>{record.participants.filter(p => p.attended).length}</strong><span>Attended</span></div>
-          <div><strong>{record.participants.filter(p => p.attended && (p.pre || p.post || p.evaluation)).length}</strong><span>With assessment records</span></div>
+        <div className={"participant-summary participant-summary-" + page.toLowerCase().replaceAll(/[^a-z]+/g, "-")}>
+          <div className="participant-summary-lead"><strong>{record.participants.length}</strong>
+            <span>{page === "Attendance" ? "registered for this session" : "participants in this session"}</span></div>
+          <div><span>{page === "Attendance" ? "Checked in" : page === "Assessments" ? "Results recorded" : "Attended"}</span>
+            <strong>{page === "Attendance" ? record.participants.filter(p => p.attended).length : page === "Assessments" ? record.participants.filter(p => p.attended && (p.pre || p.post || p.evaluation)).length : record.participants.filter(p => p.attended).length}</strong></div>
+          <div><span>{page === "Attendance" ? "Not yet checked in" : page === "Assessments" ? "Awaiting results" : "Certificate-ready"}</span>
+            <strong>{page === "Attendance" ? record.participants.filter(p => !p.attended).length : page === "Assessments" ? record.participants.filter(p => p.attended && !(p.pre || p.post || p.evaluation)).length : record.participants.filter(p => p.attended).length}</strong></div>
         </div>
-        <div className="work-summary"><div><strong>{record.participants.filter(p => p.attended).length} attended · {record.participants.length} registered</strong>
-          <p>{page === "Attendance" ? "Add participants and mark attendance after the session." : page === "Assessments" ? "Record pre and post results and learner evaluations." : "Certificates are available for participants marked as attended."}</p></div>
+        <div className="work-summary participant-tools"><div><strong>{participantStatus}</strong>
+          <p>{page === "Attendance" ? "Mark attendance as each person arrives, or add a participant before the session." : page === "Assessments" ? "Enter pre and post results and any participant evaluation." : "Only participants marked as attended can receive a certificate."}</p></div>
           {page === "Attendance" && <button className="primary" onClick={() => open("participant")}>Add participant</button>}</div>
         {record.participants.length > 0 && <div className="ops-tools"><label>Search participants<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, office or position"/></label></div>}
         {visibleParticipants.map(p => <article className="participant-card" key={p.id}><div className="participant-main"><div className="participant-initial">{p.name.trim().charAt(0).toUpperCase()}</div><div><h3>{p.name}</h3><p>{p.position} · {p.office}</p></div></div>
@@ -254,8 +278,8 @@ export function Operations({ page, data, update, staffName }: { page: string; da
                 }}>Mark as issued</button>}</>}
             </div></article>)}
         {record.participants.length > 0 && !visibleParticipants.length && <div className="work-empty">No participants match this search.</div>}
-        {!record.participants.length && <div className="ops-empty"><span className="empty-step">1</span><div><h3>No participants recorded</h3><p>Start from Attendance, then return here to enter assessment results or prepare certificates.</p></div>
-          {page === "Attendance" && <button className="primary" onClick={() => open("participant")}>Add first participant</button>}</div>}
+        {!record.participants.length && <div className="ops-empty"><span className="empty-step">1</span><div><h3>{page === "Attendance" ? "Add the first participant" : "No participants recorded yet"}</h3>
+          <p>{page === "Attendance" ? "Register the people attending this session. You can mark attendance as they arrive." : "Start from Attendance to register participants. Their results and certificate details will appear here."}</p></div></div>}
         {page === "Certificates & reports" && <div className="work-group"><h3>Training report</h3>
           <label className="field-label">Findings and recommendations<textarea value={record.report} onChange={e => saveRecord({ ...record, report: e.target.value })}/></label>
           <button className="secondary" onClick={() => { if (!printDocument("Training report", [

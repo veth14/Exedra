@@ -81,7 +81,7 @@ try {
       await new Promise(resolve => setTimeout(resolve, 150));
       await evaluate("[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ").click()");
     }
-    await waitText(name === "Learning application plans" ? "Follow-up after training" : name);
+    await waitText(name === "Learning application plans" ? "FOLLOW-UP QUEUE" : name);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: base });
@@ -105,7 +105,7 @@ try {
   await fill('[name=name]', "Second Pilot Speaker"); await fill('[name=organization]', "LTO"); await fill('[name=expertise]', "Public service");
   await submitDialog(); await waitText("Second Pilot Speaker");
   await page("Attendance"); await capture("attendance");
-  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add first participant').click()");
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add participant').click()");
   await fill('[name=name]', "Pilot Learner"); await fill('[name=office]', "Central Office"); await fill('[name=position]', "Officer");
   await evaluate("(()=>{const e=document.querySelector('[name=attended]');e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})()");
   await submitDialog(); await waitText("Pilot Learner");
@@ -127,8 +127,12 @@ try {
     phone.header.button.y + phone.header.button.height <= phone.header.y + phone.header.height,
     "Mobile account controls are clipped by the header");
   await capture("profiles-mobile");
-  console.log("Screen checks passed for every page from project profiles through room controls at desktop and project profiles on mobile. " +
-    JSON.stringify({ desktop: layout, mobile: phone }));
+  await page("Room controls");
+  const roomPhone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth})");
+  assert(roomPhone.scroll <= roomPhone.viewport, "Room controls page overflows on mobile");
+  await capture("rooms-mobile");
+  console.log("Screen checks passed for every page from project profiles through room controls at desktop, plus project profiles and room controls on mobile. " +
+    JSON.stringify({ desktop: layout, mobile: phone, roomMobile: roomPhone }));
 } catch (error) {
   console.error(error);
   throw error;

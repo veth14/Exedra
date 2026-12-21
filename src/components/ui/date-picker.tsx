@@ -25,12 +25,13 @@ function Chevron({ direction }: { direction: "left" | "right" | "down" }) {
   return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>;
 }
 
-export function DatePicker({ label, name, value, onChange, error }: {
+export function DatePicker({ label, name, value, onChange, error, hideLabel = false }: {
   label: string;
   name: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  hideLabel?: boolean;
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -133,7 +134,7 @@ export function DatePicker({ label, name, value, onChange, error }: {
   }} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
   }}>
-    <label htmlFor={id} className={styles.label}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? `${styles.label} ${styles.visuallyHidden}` : styles.label}>{label}</label>
     <button ref={trigger} id={id} type="button" data-date-field={name} className={styles.trigger} aria-expanded={open}
       aria-label={label + ", " + (value ? display(fromIso(value)) : "Choose a date")}
       aria-controls={open ? id + "-calendar" : undefined} data-invalid={error ? "true" : undefined}

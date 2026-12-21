@@ -1,5 +1,6 @@
 .root { display: grid; gap: 6px; min-width: 0; }
 .label { font-size: 14px; font-weight: 600; color: var(--ink); }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .trigger {
   display: flex;
   align-items: center;
