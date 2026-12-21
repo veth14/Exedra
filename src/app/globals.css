@@ -1265,6 +1265,9 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 .profile-prerequisite-mark { color: #c8102e; font-family: Georgia, serif; font-size: 21px; font-weight: 700; }
 .profile-prerequisite h3 { max-width: 700px; margin: 0; color: #182c49; font-size: 19px; letter-spacing: -.02em; }
 .profile-prerequisite > div > span { display: block; margin-top: 6px; color: #536277; font-size: 13px; line-height: 1.5; }
+.profile-plan-status-list { display: grid; gap: 0; max-width: 620px; margin: 14px 0 0; padding: 0; border-top: 1px solid #e3e8ef; list-style: none; }
+.profile-plan-status-list li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid #e3e8ef; color: #35445a; font-size: 12px; }
+.profile-plan-status-list strong { color: #9b6818; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .profile-overview-line { padding: 20px 0 13px; border-top: 0; }
 .profile-overview-number { font-family: inherit; font-size: 27px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .profile-list-toolbar { padding-inline: 0; }

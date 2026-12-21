@@ -34,6 +34,8 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
       const alreadyPrepared = profiles.some(profile => profile.planId === p.id && profile.interventionId === i.id && profile.proposalId === id);
       return proposal && !alreadyPrepared ? [{ key: p.id + "/" + i.id + "/" + id, plan: p, intervention: i, proposal }] : [];
     })));
+  const awaitingPlans = plans.filter(plan => planStatus(plan) === "Awaiting signature");
+  const approvedPlans = plans.filter(plan => planStatus(plan) === "Approval recorded");
   const visible = profiles.filter(p => (filter === "All profiles" || (filter === "Scheduled" ? trainings.some(t => t.profileId === p.id) :
     filter === "Ready to schedule" ? profileFunding(p, plans).eligible && !trainings.some(t => t.profileId === p.id) :
     filter === "Drafts" ? p.status === "Draft" : filter === "Funding needed" ? p.status === "Approved" && !profileFunding(p, plans).eligible : false)) &&
@@ -121,10 +123,15 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
       </article>)}</div>
     </section>}
     {!profiles.length && !sources.length && <section className="profile-prerequisite" aria-labelledby="profile-prerequisite-title">
-      <span className="profile-prerequisite-mark" aria-hidden="true">01</span><div><p>FIRST STEP</p>
-        <h3 id="profile-prerequisite-title">An approved annual plan is needed to start a project profile.</h3>
-        <span>Once the plan has its required approvals, its training interventions will appear here ready to prepare.</span></div>
-      <button className="secondary" onClick={onPlans}>Open annual plans <span aria-hidden="true">→</span></button>
+      <span className="profile-prerequisite-mark" aria-hidden="true">01</span><div><p>ANNUAL PLAN STATUS</p>
+        <h3 id="profile-prerequisite-title">{awaitingPlans.length ? awaitingPlans.length === 1 ? `The ${awaitingPlans[0].year} annual plan is waiting for signatures.` : `${awaitingPlans.length} annual plans are waiting for signatures.` :
+          approvedPlans.length ? "No training proposals are linked to the approved annual plan yet." : plans.length ? "The annual plan still needs its required approvals." : "Create an annual plan before preparing project profiles."}</h3>
+        <span>{awaitingPlans.length ? "The plan is prepared, but final approval has not been recorded. Record the remaining signature details; approved interventions will appear here when complete." :
+          approvedPlans.length ? "Link a consolidated training proposal to an approved intervention so its details can be brought into a project profile." :
+            "Project profiles can only start from interventions in an annual plan with final approval recorded."}</span>
+        {plans.length > 0 && <ul className="profile-plan-status-list">{plans.map(plan => <li key={plan.id}><span>{plan.year} Annual Training Interventions Plan</span>
+          <strong>{planStatus(plan)}</strong></li>)}</ul>}</div>
+      <button className="secondary" onClick={onPlans}>{awaitingPlans.length ? "Complete plan signatures" : "Open annual plans"}<span aria-hidden="true">→</span></button>
     </section>}
 
     {profiles.length > 0 && <>
