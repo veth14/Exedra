@@ -130,11 +130,11 @@ function TrainingDirectory({ items, onOpen }: { items: Training[]; onOpen: (id: 
 const nav: { label: string; icon: IconName }[] = [
   { label: "Overview", icon: "grid" }, { label: "Trainings", icon: "book" },
   { label: "Calendar", icon: "calendar" }, { label: "Training needs", icon: "check" },
-  { label: "Annual plans", icon: "file" },
+  { label: "Annual plans", icon: "file" }, { label: "Project profiles", icon: "file" },
 ];
-const extras = ["Project profiles", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+const extras = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
 const hrPages = ["Overview", "Trainings", "Training needs", "Learning application plans", "Attendance", "Assessments", "Certificates & reports"];
-const ldPages = ["Overview", "Trainings", "Calendar", "Annual plans", ...extras.filter(p => p !== "Learning application plans")];
+const ldPages = ["Overview", "Trainings", "Calendar", "Training needs", "Annual plans", "Project profiles", ...extras.filter(p => p !== "Learning application plans")];
 const operationPages = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
 export default function Home() { return <WorkspaceGate>{session => <Workspace session={session}/>}</WorkspaceGate>; }
 function Workspace({ session }: { session: WorkspaceSession }) {

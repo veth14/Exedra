@@ -74,9 +74,13 @@ try {
     await evaluate("document.querySelector('.dialog-form').requestSubmit()");
   }
   async function page(name) {
-    await evaluate("[...document.querySelectorAll('nav button')].find(b => b.innerText.trim().includes('More')).click()");
-    await new Promise(resolve => setTimeout(resolve, 150));
-    await evaluate("[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ").click()");
+    const direct = await evaluate("[...document.querySelectorAll('nav button')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ")!=null");
+    if (direct) await evaluate("[...document.querySelectorAll('nav button')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ").click()");
+    else {
+      await evaluate("[...document.querySelectorAll('nav button')].find(b => b.innerText.trim().includes('More')).click()");
+      await new Promise(resolve => setTimeout(resolve, 150));
+      await evaluate("[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ").click()");
+    }
     await waitText(name === "Learning application plans" ? "Follow-up after training" : name);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -85,6 +89,9 @@ try {
   await evaluate("document.querySelector('[name=name]').value='Pilot Admin'; document.querySelector('[name=email]').value='admin@example.test'; document.querySelector('[name=password]').value='test-password-1234'; document.querySelector('form').requestSubmit()");
   await waitText("Today’s work");
   await page("Project profiles"); await capture("profiles");
+  const seeded = await evaluate("(async()=>{const state=await(await fetch('/api/workspace')).json();const plan=state.data.annualPlans[0];const roles=['Prepared by · L&D Interventions Unit','Certified correct · HR Management Section','Noted by · GAD-TWG','Noted by · Administrative Division','Allotment confirmed · Budget Section and Financial Division','Approved by · Regional Director / Assistant Secretary'];plan.ready=true;plan.signatures=Object.fromEntries(roles.map(role=>[role,{name:'Pilot signatory',date:'2027-01-01'}]));const profile={id:8901,reference:'PP-2027-UI',planId:plan.id,interventionId:plan.interventions[0].id,proposalId:1,title:'Records Management Workshop',date:'2027-01-16',venue:'LTO Bulwagan',mode:'Face-to-face',host:'Land Transportation Office',rationale:'Strengthen records handling across the office.',objectives:'Apply the approved records process.',participants:28,speakerIds:[8902],budget:[{category:'Training costs',amount:28000}],status:'Approved',signedCopy:{name:'signed-profile.pdf',type:'application/pdf',content:'JVBERi0xLjQ='}};state.data.speakers.push({id:8902,name:'Pilot Speaker',organization:'LTO',expertise:'Records management',contact:'speaker@example.test'});state.data.profiles.push(profile);plan.funding=[{id:8903,interventionId:profile.interventionId,reference:profile.reference,amount:28000,date:'2027-01-02',status:'Allocated'}];return (await fetch('/api/workspace',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)})).status})()");
+  assert.equal(seeded, 200, "Could not seed a signed, funded profile for the UI check");
+  await evaluate("location.reload()"); await waitText("Today’s work"); await page("Project profiles"); await capture("profiles-ready");
   await page("Implementation plans"); await capture("implementation");
   await page("Learning application plans"); await capture("applications");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add learner plan').click()");
@@ -94,9 +101,9 @@ try {
   await fill('[name=indicators]', "Updated procedure is in use");
   await submitDialog(); await waitText("Pilot Learner");
   await page("Speakers"); await capture("speakers");
-  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add first speaker').click()");
-  await fill('[name=name]', "Pilot Speaker"); await fill('[name=organization]', "LTO"); await fill('[name=expertise]', "Records management");
-  await submitDialog(); await waitText("Pilot Speaker");
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add speaker').click()");
+  await fill('[name=name]', "Second Pilot Speaker"); await fill('[name=organization]', "LTO"); await fill('[name=expertise]', "Public service");
+  await submitDialog(); await waitText("Second Pilot Speaker");
   await page("Attendance"); await capture("attendance");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add first participant').click()");
   await fill('[name=name]', "Pilot Learner"); await fill('[name=office]', "Central Office"); await fill('[name=position]', "Officer");
@@ -112,14 +119,15 @@ try {
   assert(layout.scroll <= layout.viewport, "Wide page overflows at desktop size");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   await new Promise(resolve => setTimeout(resolve, 250));
+  await page("Project profiles");
   const phone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth, header:(()=>{const h=document.querySelector('.header-inner').getBoundingClientRect(),a=document.querySelector('.header-actions').getBoundingClientRect(),c=document.querySelector('.account').getBoundingClientRect(),b=document.querySelector('.header-actions .secondary').getBoundingClientRect();return {y:h.y,height:h.height,actions:{x:a.x,y:a.y,width:a.width,height:a.height,display:getComputedStyle(document.querySelector('.header-actions')).display,direction:getComputedStyle(document.querySelector('.header-actions')).flexDirection,wrap:getComputedStyle(document.querySelector('.header-actions')).flexWrap},account:{x:c.x,y:c.y,width:c.width,height:c.height},button:{x:b.x,y:b.y,width:b.width,height:b.height}}})()})");
-  assert(phone.scroll <= phone.viewport, "Room controls page overflows on mobile");
+  assert(phone.scroll <= phone.viewport, "Project profiles page overflows on mobile");
   assert(phone.header.account.y >= phone.header.y && phone.header.button.y >= phone.header.y &&
     phone.header.account.y + phone.header.account.height <= phone.header.y + phone.header.height &&
     phone.header.button.y + phone.header.button.height <= phone.header.y + phone.header.height,
     "Mobile account controls are clipped by the header");
-  await capture("rooms-mobile");
-  console.log("Screen checks passed for every page from project profiles through room controls at desktop and room controls on mobile. " +
+  await capture("profiles-mobile");
+  console.log("Screen checks passed for every page from project profiles through room controls at desktop and project profiles on mobile. " +
     JSON.stringify({ desktop: layout, mobile: phone }));
 } catch (error) {
   console.error(error);

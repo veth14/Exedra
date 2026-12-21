@@ -32,15 +32,19 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
   const sources = plans.filter(p => planStatus(p) === "Approval recorded").flatMap(p =>
     p.interventions.flatMap(i => linkedProposals(i).flatMap(id => {
       const proposal = proposals.find(x => x.id === id);
-      return proposal ? [{ key: p.id + "/" + i.id + "/" + id, plan: p, intervention: i, proposal }] : [];
+      const alreadyPrepared = profiles.some(profile => profile.planId === p.id && profile.interventionId === i.id && profile.proposalId === id);
+      return proposal && !alreadyPrepared ? [{ key: p.id + "/" + i.id + "/" + id, plan: p, intervention: i, proposal }] : [];
     })));
   const visible = profiles.filter(p => (filter === "All profiles" || (filter === "Scheduled" ? trainings.some(t => t.profileId === p.id) :
     filter === "Ready to schedule" ? profileFunding(p, plans).eligible && !trainings.some(t => t.profileId === p.id) :
-    filter === "Draft" ? p.status === "Draft" : p.status === "Approved" && !profileFunding(p, plans).eligible)) &&
+    filter === "Drafts" ? p.status === "Draft" : filter === "Funding needed" ? p.status === "Approved" && !profileFunding(p, plans).eligible : false)) &&
     (!query || (p.reference + " " + p.title + " " + p.venue).toLowerCase().includes(query.toLowerCase())));
   const readyCount = profiles.filter(p => profileFunding(p, plans).eligible && !trainings.some(t => t.profileId === p.id)).length;
   const fundedCount = profiles.filter(p => p.status === "Approved" && !profileFunding(p, plans).eligible).length;
   const draftCount = profiles.filter(p => p.status === "Draft").length;
+  const scheduledCount = profiles.filter(p => trainings.some(t => t.profileId === p.id)).length;
+  const activeStep = sources.length ? 2 : !profiles.length ? 1 :
+    profiles.some(p => p.status === "Draft" || !profileFunding(p, plans).eligible) ? 3 : 4;
   function open(profile?: ProjectProfile) {
     setError(""); setRemoving(false); setDraft(profile ? structuredClone(profile) : null); dialog.current?.showModal();
   }
@@ -84,39 +88,82 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
     if (!profileFunding(p, plans).eligible) return "Funding needed";
     return "Ready to schedule";
   };
-  return <section className="work-panel profile-work">
-    <div className="work-heading"><div><p className="home-kicker">Planning and approval</p><h2>Project profiles</h2><p>Prepare the project profile from an approved annual intervention, then record its signed copy and funding.</p></div>
-      <button className="primary" disabled={!sources.length} onClick={() => open()}>New project profile</button></div>
-    {profiles.length > 0 && <div className="profile-stats">
-      <div><strong>{profiles.length}</strong><span>Profiles</span></div><div><strong>{draftCount}</strong><span>Drafts</span></div>
-      <div><strong>{fundedCount}</strong><span>Awaiting funding</span></div><div><strong>{readyCount}</strong><span>Ready to schedule</span></div>
-    </div>}
-    {!sources.length && <div className="work-empty profile-empty"><span className="empty-step">1</span><div><h3>Approve an annual plan first</h3>
-      <p>Project profiles start from interventions in a fully approved Annual Training Interventions Plan.</p></div>
-      <button className="secondary" onClick={onPlans}>Open annual plans <span aria-hidden="true">→</span></button></div>}
-    {profiles.length > 0 && <div className="profile-tools">
-      <label className="profile-search">Search profiles<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Title, reference or venue"/></label>
-      <DropdownMenu variant="select" label="Show" value={filter} onChange={setFilter} options={["All profiles", "Draft", "Approved", "Ready to schedule", "Scheduled"].map(value => ({ value, label: value }))}/>
-    </div>}
+  const statusFilters = [
+    { label: "All profiles", count: profiles.length }, { label: "Drafts", count: draftCount },
+    { label: "Funding needed", count: fundedCount }, { label: "Ready to schedule", count: readyCount },
+    { label: "Scheduled", count: scheduledCount },
+  ];
+  return <section className="profile-page">
+    <header className="profile-page-heading">
+      <div className="profile-page-title"><p className="profile-eyebrow">LEARNING &amp; DEVELOPMENT <span>/</span> PLANNING</p>
+        <h2>Project profiles</h2><p>Move an approved training intervention from plan to signed, funded project.</p></div>
+      {sources.length > 0 && <div className="profile-create"><span>{sources.length} approved intervention{sources.length === 1 ? "" : "s"} available</span>
+        <button className="primary" onClick={() => open()}>Create a profile <span aria-hidden="true">↗</span></button></div>}
+    </header>
+
+    <nav className="profile-process" aria-label="Project planning steps">
+      <span className="profile-process-intro">From annual plan to training</span>
+      <ol>
+        <li aria-current={activeStep === 1 ? "step" : undefined}><button onClick={onPlans}><span className={activeStep === 1 ? "profile-step-number" : undefined}>01</span><strong>Annual plan</strong></button><i aria-hidden="true"/></li>
+        <li aria-current={activeStep === 2 ? "step" : undefined}><span className={activeStep === 2 ? "profile-step-number" : undefined}>02</span><strong>Project profile</strong><i aria-hidden="true"/></li>
+        <li aria-current={activeStep === 3 ? "step" : undefined}><span className={activeStep === 3 ? "profile-step-number" : undefined}>03</span><strong>Sign &amp; fund</strong><i aria-hidden="true"/></li>
+        <li aria-current={activeStep === 4 ? "step" : undefined}><span className={activeStep === 4 ? "profile-step-number" : undefined}>04</span><strong>Schedule</strong></li>
+      </ol>
+    </nav>
+
+    {!sources.length && <section className="profile-next-step" aria-labelledby="profile-next-title">
+      <div className="profile-next-index" aria-hidden="true">{profiles.length ? "✓" : "01"}</div>
+      <div className="profile-next-copy"><p>{profiles.length ? "UP TO DATE" : "FIRST, COMPLETE THE ANNUAL PLAN"}</p>
+        <h3 id="profile-next-title">{profiles.length ? "Every approved intervention has a profile." : "Finalize the annual plan before starting a profile."}</h3>
+        <p>{profiles.length ? "There are no remaining approved interventions to turn into project profiles. You can still review the profiles below." :
+          "Only interventions from an annual plan with all required approvals can be used here. This keeps project details, funding and training schedules tied to the approved plan."}</p>
+      </div>
+      <button className="profile-next-link" onClick={onPlans}>{profiles.length ? "Review annual plan" : "Go to annual plans"}<span aria-hidden="true">→</span></button>
+    </section>}
+
+    {profiles.length > 0 && <>
+      <div className="profile-overview-line">
+        <div><span className="profile-overview-number">{profiles.length.toString().padStart(2, "0")}</span>
+          <span className="profile-overview-label">project profile{profiles.length === 1 ? "" : "s"} in progress</span></div>
+        <div className="profile-overview-stage"><span><i className="profile-dot draft-dot"/>{draftCount} awaiting signature</span>
+          <span><i className="profile-dot funding-dot"/>{fundedCount} need funding</span>
+          <span><i className="profile-dot ready-dot"/>{readyCount} ready to schedule</span></div>
+      </div>
+      <div className="profile-list-toolbar">
+        <div className="profile-filter-list" role="group" aria-label="Filter project profiles">
+          {statusFilters.map(item => <button key={item.label} aria-pressed={filter === item.label} onClick={() => setFilter(item.label)}>
+            {item.label}<span>{item.count}</span></button>)}
+        </div>
+        <label className="profile-search"><span className="sr-only">Search project profiles</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a profile"/></label>
+      </div>
+    </>}
     {visible.map(p => {
       const funding = profileFunding(p, plans); const scheduled = trainings.some(t => t.profileId === p.id);
-      return <article className="profile-card" key={p.id}><div className="profile-card-top"><div><span className="profile-reference">{p.reference} <i>·</i> {p.status}</span><h3>{p.title}</h3></div>
-        <span className={"profile-stage " + stage(p).toLowerCase().replaceAll(" ", "-")}>{stage(p)}</span></div>
-        <div className="profile-meta"><span>{p.date || "Date to be confirmed"}</span><span>{p.venue || "Venue to be confirmed"}</span><span>{p.participants} participants</span></div>
-        <div className="profile-budget"><div><small>Profile estimate</small><strong>{peso(funding.cost)}</strong></div><div><small>Annual allocation</small><strong>{peso(funding.allocation)}</strong></div>
-          <div><small>Recorded funding</small><strong>{peso(funding.funded)}</strong></div>
-          {p.speakerIds?.length ? <div><small>Resource speakers</small><strong>{p.speakerIds.map(id => speakers.find(s => s.id === id)?.name).filter(Boolean).join(", ")}</strong></div> : null}
+      const progress = funding.cost > 0 ? Math.min(100, Math.round(funding.funded / funding.cost * 100)) : 0;
+      return <article className="profile-record" key={p.id}>
+        <div className="profile-record-title"><div><span className="profile-reference">{p.reference} <i>·</i> {p.status === "Draft" ? "Draft" : "Signed profile"}</span>
+          <h3>{p.title}</h3><div className="profile-record-meta"><span>{p.date || "Date to be confirmed"}</span><span>{p.venue || "Venue to be confirmed"}</span><span>{p.participants} participants</span></div>
+          {p.speakerIds?.length ? <p className="profile-speakers">Speaker: {p.speakerIds.map(id => speakers.find(s => s.id === id)?.name).filter(Boolean).join(", ")}</p> : null}</div>
+          <span className={"profile-stage " + stage(p).toLowerCase().replaceAll(" ", "-")}>{stage(p)}</span></div>
+        <div className="profile-funding-rail"><div className="profile-funding-numbers"><div><small>Profile estimate</small><strong>{peso(funding.cost)}</strong></div>
+          <div><small>Funding recorded</small><strong>{peso(funding.funded)}</strong></div><div><small>Annual limit</small><strong>{peso(funding.allocation)}</strong></div></div>
+          <div className="profile-funding-track" role="progressbar" aria-label={"Funding recorded for " + p.reference} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><i style={{ width: progress + "%" }}/></div>
+          <small className="profile-funding-caption">{progress >= 100 ? "Profile estimate is covered" : peso(Math.max(0, funding.cost - funding.funded)) + " still to be funded"}</small></div>
+        <div className="profile-record-actions">
+          {p.status === "Draft" && <><button className="secondary" onClick={() => open(p)}>Edit draft</button>
+            <button className="text-action" onClick={() => { open(p); setRemoving(true); }}>Remove</button></>}
+          {p.signedCopy && <button className="secondary" onClick={() => downloadFile(p.signedCopy!)}>Open signed PDF</button>}
+          {p.status === "Approved" && !funding.eligible && <button className="text-action" onClick={onPlans}>Record funding in annual plan →</button>}
+          <button className="primary" disabled={!funding.eligible || scheduled} onClick={() => onSchedule(p)}>{scheduled ? "Training scheduled" : "Schedule training"}</button>
         </div>
-        <div className="work-actions">{p.status === "Draft" && <><button className="secondary" onClick={() => open(p)}>Edit profile</button>
-          <button className="secondary" onClick={() => { open(p); setRemoving(true); }}>Remove draft</button></>}
-          {p.signedCopy && <button className="secondary" onClick={() => downloadFile(p.signedCopy!)}>Signed PDF</button>}
-          <button className="primary" disabled={!funding.eligible || scheduled} onClick={() => onSchedule(p)}>{scheduled ? "Scheduled" : "Schedule training"}</button></div>
-        {!funding.eligible && p.status === "Approved" && <p className="profile-help">Record funding against {p.reference} in the annual plan. The profile estimate must fit the approved intervention budget.</p>}
       </article>;
     })}
-    {profiles.length > 0 && !visible.length && <div className="work-empty">No profiles match these filters. <button className="text-action" onClick={() => { setFilter("All profiles"); setQuery(""); }}>Clear filters</button></div>}
-    {!profiles.length && sources.length > 0 && <div className="work-empty profile-empty"><span className="empty-step">2</span><div><h3>No project profiles yet</h3><p>Start from an approved intervention to prepare a profile for signature.</p></div>
-      <button className="primary" onClick={() => open()}>Create first profile</button></div>}
+    {profiles.length > 0 && !visible.length && <div className="profile-no-results"><h3>No profiles found</h3><p>Try a different name or status.</p><button className="secondary" onClick={() => { setFilter("All profiles"); setQuery(""); }}>Clear search</button></div>}
+    {!profiles.length && sources.length > 0 && <section className="profile-first-draft"><div className="profile-first-count"><span>READY TO BEGIN</span><strong>{sources.length.toString().padStart(2, "0")}</strong><small>approved intervention{sources.length === 1 ? "" : "s"}</small></div>
+      <div><p>YOUR NEXT STEP</p><h3>Prepare the first project profile</h3><p>Choose an intervention to bring its title, proposed schedule, provider and participant estimate into the profile form. You can save a draft while collecting approval details.</p></div>
+      <button className="primary" onClick={() => open()}>Choose an intervention <span aria-hidden="true">→</span></button></section>}
     <Dialog dialogRef={dialog} className="dialog-wide" onClose={() => { setDraft(null); setError(""); }}>
       {removing && draft ? <div className="dialog-form">
         <DialogHeading icon="PP" title="Remove draft profile" description={draft.title || draft.reference}/>
