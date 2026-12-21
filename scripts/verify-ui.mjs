@@ -136,4 +136,3 @@ try {
   await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
-\n

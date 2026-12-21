@@ -162,4 +162,3 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
   </section>;
 }
 
-\n

@@ -30,4 +30,3 @@
 - [ ] Configure approved email delivery and notifications.
 - [ ] Run a pilot with L&D and HR and incorporate their feedback.
 
-\n

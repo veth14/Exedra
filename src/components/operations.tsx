@@ -307,4 +307,3 @@ export function Operations({ page, data, update, staffName }: { page: string; da
   </section>;
 }
 
-\n
