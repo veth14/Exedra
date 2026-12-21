@@ -104,6 +104,7 @@ try {
   await fill('[name=activities]', "Update the team procedure");
   await fill('[name=indicators]', "Updated procedure is in use");
   await submitDialog(); await waitText("Pilot Learner");
+  await capture("applications-ready");
   await page("Speakers"); await capture("speakers");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add speaker').click()");
   await fill('[name=name]', "Second Pilot Speaker"); await fill('[name=organization]', "LTO"); await fill('[name=expertise]', "Public service");
@@ -135,8 +136,12 @@ try {
   const roomPhone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth})");
   assert(roomPhone.scroll <= roomPhone.viewport, "Room controls page overflows on mobile");
   await capture("rooms-mobile");
-  console.log("Screen checks passed for every page from project profiles through room controls at desktop, plus project profiles and room controls on mobile. " +
-    JSON.stringify({ desktop: layout, mobile: phone, roomMobile: roomPhone }));
+  await page("Implementation plans");
+  const implementationPhone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth})");
+  assert(implementationPhone.scroll <= implementationPhone.viewport, "Implementation plans page overflows on mobile");
+  await capture("implementation-mobile");
+  console.log("Screen checks passed for every page from project profiles through room controls at desktop, plus project profiles, implementation plans and room controls on mobile. " +
+    JSON.stringify({ desktop: layout, mobile: phone, roomMobile: roomPhone, implementationMobile: implementationPhone }));
 } catch (error) {
   console.error(error);
   throw error;

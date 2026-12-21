@@ -41,13 +41,19 @@ function printCertificate(name: string, training: Training) {
   win.addEventListener("load", () => { win.focus(); win.print(); }, { once: true });
   return true;
 }
-export function Operations({ page, data, update, staffName }: { page: string; data: WorkspaceData; update: (patch: Partial<WorkspaceData>) => void; staffName: string }) {
+const operationNav = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+export function Operations({ page, data, update, staffName, allowed, onNavigate }: {
+  page: string; data: WorkspaceData; update: (patch: Partial<WorkspaceData>) => void; staffName: string;
+  allowed: string[]; onNavigate: (page: string) => void;
+}) {
   const [trainingId, setTrainingId] = useState("");
   const [editing, setEditing] = useState<"speaker" | "room" | "room-check" | "participant" | "application" | "task" | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
   const [date, setDate] = useState("");
   const [phase, setPhase] = useState<Task["phase"]>("Preparation");
+  const [taskViewPhase, setTaskViewPhase] = useState<Task["phase"]>("Preparation");
   const [applicationStatus, setApplicationStatus] = useState<ApplicationPlan["status"]>("Draft");
+  const [applicationFilter, setApplicationFilter] = useState("All plans");
   const [roomChecks, setRoomChecks] = useState<RoomReadiness[]>([]);
   const [query, setQuery] = useState("");
   const [roomFilter, setRoomFilter] = useState("All rooms");
@@ -66,7 +72,7 @@ export function Operations({ page, data, update, staffName }: { page: string; da
     const selectedRoom = data.rooms.find(r => r.id === itemId);
     setRoomChecks(selectedRoom?.readiness ?? defaultRoomReadiness());
     setError(""); dialog.current?.showModal();
-    setPhase("Preparation"); setApplicationStatus(data.applications.find(a => a.id === itemId)?.status ?? "Draft");
+    setPhase(kind === "task" ? taskViewPhase : "Preparation"); setApplicationStatus(data.applications.find(a => a.id === itemId)?.status ?? "Draft");
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const f = new FormData(event.currentTarget);
@@ -126,6 +132,12 @@ export function Operations({ page, data, update, staffName }: { page: string; da
   const applicationPlans = data.applications.filter(a => a.trainingId === id);
   const overduePlans = applicationPlans.filter(a => a.status !== "Followed up" && a.followUp < today);
   const dueSoonPlans = applicationPlans.filter(a => a.status !== "Followed up" && a.followUp >= today && a.followUp <= dueSoonUntil);
+  const completedPlans = applicationPlans.filter(a => a.status === "Followed up");
+  const visibleApplicationPlans = applicationPlans.filter(a => applicationFilter === "All plans" ||
+    applicationFilter === "Needs follow-up" && a.status !== "Followed up" ||
+    applicationFilter === "Due soon" && a.status !== "Followed up" && a.followUp >= today && a.followUp <= dueSoonUntil ||
+    applicationFilter === "Overdue" && a.status !== "Followed up" && a.followUp < today ||
+    applicationFilter === "Completed" && a.status === "Followed up");
   const completeTasks = record.tasks.filter(t => t.done).length;
   const visibleSpeakers = data.speakers.filter(s => (s.name + " " + s.organization + " " + s.expertise + " " + s.contact).toLowerCase().includes(query.toLowerCase()));
   const visibleRooms = data.rooms.filter(r => (r.name + " " + r.equipment).toLowerCase().includes(query.toLowerCase()));
@@ -144,6 +156,10 @@ export function Operations({ page, data, update, staffName }: { page: string; da
     page === "Assessments" ? `${record.participants.filter(p => p.attended && (p.pre || p.post || p.evaluation)).length} with results recorded` :
     `${record.participants.filter(p => p.attended).length} eligible to receive a certificate`;
   return <section className={"work-panel ops-work ops-" + page.toLowerCase().replaceAll(/[^a-z]+/g, "-")}>
+    <nav className="ops-local-nav" aria-label="Training work pages"><span>Training work</span><div>
+      {operationNav.filter(item => allowed.includes(item)).map(item => <button key={item} aria-current={page === item ? "page" : undefined}
+        onClick={() => onNavigate(item)}>{item}</button>)}
+    </div></nav>
     <header className="ops-page-heading"><span className="ops-page-number">{details.number}</span>
       <div className="ops-page-title"><p>{details.section}</p><h2>{page}</h2><span>{details.description}</span></div>
       {page === "Speakers" && <button className="primary" onClick={() => open("speaker")}>Add speaker</button>}
@@ -155,7 +171,7 @@ export function Operations({ page, data, update, staffName }: { page: string; da
         <div><strong>{data.profiles.filter(p => p.speakerIds?.length).length}</strong><span>Linked to project profiles</span></div>
         <div><strong>{data.speakers.filter(s => !s.contact).length}</strong><span>Missing contact details</span></div>
       </div>
-      {!data.speakers.length ? <div className="ops-empty"><span className="empty-step">1</span><div><h3>Build your speaker directory</h3><p>Add a speaker once, then attach them to any project profile.</p></div><button className="primary" onClick={() => open("speaker")}>Add first speaker</button></div> :
+      {!data.speakers.length ? <div className="ops-empty"><span className="empty-step">1</span><div><h3>No speakers in the directory yet</h3><p>Add a speaker once, then attach them to any project profile.</p></div></div> :
         <><div className="ops-tools"><label>Search speakers<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, organization or expertise"/></label></div>
         <div className="speaker-grid">{visibleSpeakers.map(s => <article className="speaker-card" key={s.id}>
           <div className="speaker-avatar">{s.name.split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase()}</div>
@@ -171,7 +187,7 @@ export function Operations({ page, data, update, staffName }: { page: string; da
         <div><strong>{data.rooms.filter(r => r.checked).length}</strong><span>Ready for use</span></div>
         <div><strong>{data.rooms.filter(r => !r.checked).length}</strong><span>Need a readiness check</span></div>
       </div>
-      {!data.rooms.length ? <div className="ops-empty"><span className="empty-step">1</span><div><h3>Add your first training room</h3><p>Room details and equipment checks help staff prepare before a session.</p></div><button className="primary" onClick={() => open("room")}>Add first room</button></div> :
+      {!data.rooms.length ? <div className="ops-empty"><span className="empty-step">1</span><div><h3>No training rooms listed yet</h3><p>Add room capacity and equipment once. Staff can then check readiness before each session.</p></div></div> :
         <><div className="ops-tools"><label>Search rooms<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Room or equipment"/></label>
         <DropdownMenu variant="select" label="Room status" value={roomFilter} onChange={setRoomFilter} options={["All rooms", "Ready", "Needs attention", "Check required"].map(value => ({ value, label: value }))}/></div>
         <div className="room-grid">{visibleRooms.filter(r => roomFilter === "All rooms" || (roomFilter === "Ready" ? r.checked :
@@ -181,12 +197,13 @@ export function Operations({ page, data, update, staffName }: { page: string; da
           const status = r.checked ? "Ready" : r.checkedAt ? "Needs attention" : "Check required";
           return <article className="room-card" key={r.id}>
             <div className="room-card-heading"><div><span className={"profile-stage " + (r.checked ? "scheduled" : r.checkedAt ? "funding-needed" : "needs-signed-copy")}>{status}</span>
-              <h3>{r.name}</h3></div><button className="secondary" onClick={() => open("room", r.id)}>Edit room</button></div>
+              <h3>{r.name}</h3></div></div>
             <p className="room-capacity">{r.capacity} seats <span>·</span> {r.equipment || "Equipment details not recorded"}</p>
             <div className="room-progress"><span>{readyCount} of {checks.length} checks ready</span><div><i style={{ width: (checks.length ? readyCount / checks.length * 100 : 0) + "%" }}/></div></div>
             {r.issue && <p className="room-issue"><strong>Needs attention</strong> · {r.issue}</p>}
             {r.checkedAt && <small className="room-check-meta">Last checked by {r.checkedBy || "staff"} · {new Date(r.checkedAt).toLocaleDateString("en-PH", { dateStyle: "medium" })}</small>}
-            <button className={r.checked ? "secondary" : "primary"} onClick={() => open("room-check", r.id)}>{r.checked ? "Review readiness" : "Check room readiness"}</button>
+            <div className="room-card-actions"><button className="secondary" onClick={() => open("room", r.id)}>Edit room</button>
+              <button className={r.checked ? "secondary" : "primary"} onClick={() => open("room-check", r.id)}>{r.checked ? "Review readiness" : "Check room readiness"}</button></div>
           </article>;
         })}</div>{!visibleRooms.filter(r => roomFilter === "All rooms" || (roomFilter === "Ready" ? r.checked :
           roomFilter === "Needs attention" ? Boolean(r.checkedAt && !r.checked) : !r.checkedAt)).length && <div className="work-empty">No rooms match these filters.</div>}</>}
@@ -201,17 +218,28 @@ export function Operations({ page, data, update, staffName }: { page: string; da
           <div className="implementation-metrics"><span><b>{record.tasks.length - completeTasks}</b> tasks remaining</span>
             <span><b>{record.tasks.filter(t => !t.done && t.due && t.due < today).length}</b> past due</span></div>
         </div>
-        <div className="work-summary implementation-tools"><strong>Work by stage</strong>
+        <div className="work-summary implementation-tools"><div><strong>Session checklist</strong>
+          <p>Assign an owner and due date to each item. Attach a file as a record of the work.</p></div>
           <button className="secondary" onClick={() => open("task")}>Add task</button></div>
+        <div className="implementation-stage-nav" role="group" aria-label="Checklist stage">
+          {(["Preparation", "Delivery", "Closure"] as const).map(stageName => {
+            const stageTasks = record.tasks.filter(t => t.phase === stageName);
+            const finished = stageTasks.filter(t => t.done).length;
+            return <button key={stageName} aria-pressed={taskViewPhase === stageName} onClick={() => setTaskViewPhase(stageName)}>
+              <span>{stageName}</span><small>{finished} of {stageTasks.length} done</small></button>;
+          })}
+        </div>
         {(["Preparation", "Delivery", "Closure"] as const).map((phase, index) => {
+          if (phase !== taskViewPhase) return null;
           const phaseTasks = record.tasks.filter(t => t.phase === phase);
-          return <div className="work-group implementation-phase" key={phase}><h3><span>{String(index + 1).padStart(2, "0")}</span>{phase}
-            <small>{phaseTasks.filter(t => t.done).length} of {phaseTasks.length} complete</small></h3>
-          {phaseTasks.length > 0 && <div className="task-table-head" aria-hidden="true"><span>Checklist item</span><span>Owner</span><span>Due date</span><span>Evidence</span></div>}
-          {phaseTasks.map(t => <div className="task-line" key={t.id}>
+          const descriptions = { Preparation: "Get people, venue and materials ready.", Delivery: "Keep the session running as planned.", Closure: "Finish records and follow-up." };
+          return <section className={"work-group implementation-phase implementation-phase-" + phase.toLowerCase()} id={"implementation-" + phase.toLowerCase()} key={phase}>
+            <header className="implementation-phase-heading"><div><span>{phase}</span><small>{descriptions[phase]}</small></div>
+              <strong>{phaseTasks.filter(t => t.done).length}<i> / {phaseTasks.length}</i></strong></header>
+          <div className="implementation-task-grid">{phaseTasks.map(t => <article className={"task-line" + (t.done ? " is-complete" : "")} key={t.id}>
             <label><input type="checkbox" checked={t.done} onChange={e => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, done: e.target.checked } : x) })}/><span>{t.title}</span></label>
-            <input aria-label={"Owner for " + t.title} placeholder="Owner" value={t.owner} onChange={e => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, owner: e.target.value } : x) })}/>
-            <div className="task-date"><DatePicker label={"Due date for " + t.title} name={"due-" + t.id} value={t.due} hideLabel onChange={v => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, due: v } : x) })}/>
+            <label className="task-owner-field"><span>OWNER</span><input aria-label={"Owner for " + t.title} placeholder="Add a name" value={t.owner} onChange={e => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, owner: e.target.value } : x) })}/></label>
+            <div className="task-date"><span>DUE DATE</span><DatePicker label={"Due date for " + t.title} name={"due-" + t.id} value={t.due} hideLabel onChange={v => saveRecord({ ...record, tasks: record.tasks.map(x => x.id === t.id ? { ...x, due: v } : x) })}/>
               {t.due && !t.done && <small className={t.due < today ? "due-label overdue" : t.due <= dueThisWeekUntil ? "due-label soon" : "due-label"}>{t.due < today ? "Past due" : t.due <= dueThisWeekUntil ? "Due this week" : "Scheduled"}</small>}
             </div>
             <div className="task-evidence">
@@ -226,7 +254,7 @@ export function Operations({ page, data, update, staffName }: { page: string; da
                 } catch { setError("The evidence file could not be read."); }
               }}/></label>
             </div>
-          </div>)}</div>;
+          </article>)}</div></section>;
         })}
       </> : page === "Learning application plans" ? <>
         <div className="application-overview">
@@ -237,7 +265,14 @@ export function Operations({ page, data, update, staffName }: { page: string; da
         </div>
         <div className="work-summary application-tools"><div><strong>Learning plans</strong><p>Record the learner’s goal, workplace action and evidence of use.</p></div>
           <button className="primary" onClick={() => open("application")}>Add learner plan</button></div>
-        {applicationPlans.map(a => {
+        {applicationPlans.length > 0 && <div className="application-queue-tabs" role="group" aria-label="Filter learner plans">
+          {[
+            ["All plans", applicationPlans.length], ["Needs follow-up", applicationPlans.filter(a => a.status !== "Followed up").length],
+            ["Due soon", dueSoonPlans.length], ["Overdue", overduePlans.length], ["Completed", completedPlans.length],
+          ].map(([label, count]) => <button key={String(label)} aria-pressed={applicationFilter === label} onClick={() => setApplicationFilter(String(label))}>
+            {label}<span>{count}</span></button>)}
+        </div>}
+        {visibleApplicationPlans.map(a => {
           const followUpStatus = a.status === "Followed up" ? "Follow-up complete" : a.followUp < today ? "Follow-up overdue" :
             a.followUp <= dueSoonUntil ? "Follow-up due soon" : "Follow-up scheduled";
           return <article className="application-card" key={a.id}>
@@ -249,8 +284,8 @@ export function Operations({ page, data, update, staffName }: { page: string; da
               {a.outcome && <div><small>Follow-up outcome</small><p>{a.outcome}</p></div>}</div>
           </article>;
         })}
-        {!applicationPlans.length && <div className="ops-empty"><span className="empty-step">1</span><div><h3>No learner plans yet</h3><p>Add a learner, a workplace objective and a follow-up date to record how the training will be used.</p></div>
-          <button className="primary" onClick={() => open("application")}>Create first plan</button></div>}
+        {!applicationPlans.length && <div className="ops-empty"><span className="empty-step">1</span><div><h3>No learner plans recorded yet</h3><p>Add each learner’s workplace objective and follow-up date after the training.</p></div></div>}
+        {applicationPlans.length > 0 && !visibleApplicationPlans.length && <div className="work-empty">No plans in this view. <button className="text-action" onClick={() => setApplicationFilter("All plans")}>Show all plans</button></div>}
       </> : <>
         <div className={"participant-summary participant-summary-" + page.toLowerCase().replaceAll(/[^a-z]+/g, "-")}>
           <div className="participant-summary-lead"><strong>{record.participants.length}</strong>

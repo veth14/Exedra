@@ -262,7 +262,7 @@ function Workspace({ session }: { session: WorkspaceSession }) {
         <TrainingDirectory items={sorted} onOpen={id => open("detail", id)}/>
       </> : page === "Project profiles" ? <ProjectProfiles profiles={data.profiles} onChange={v => update({ profiles: v })} plans={data.annualPlans}
         proposals={data.proposals} trainings={data.trainings} speakers={data.speakers} onSchedule={p => open("schedule", 0, p)} onPlans={() => go("Annual plans")}/> :
-      operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name}/> : null}
+      operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name} allowed={allowed} onNavigate={go}/> : null}
     </main>
     <Dialog dialogRef={dialog} onClose={() => { setModal(null); setError(""); }}>
       {modal === "upload" ? <form className="dialog-form" onSubmit={upload}>
