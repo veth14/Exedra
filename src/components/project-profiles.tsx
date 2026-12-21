@@ -5,7 +5,6 @@ import { downloadFile, storeFile, newRecordId, type ProjectProfile } from "../li
 import type { Training } from "../lib/training";
 import { Dialog, DialogHeading } from "./ui/dialog";
 import { DatePicker } from "./ui/date-picker";
-import { DropdownMenu } from "./ui/dropdown-menu";
 import type { Speaker } from "../lib/workspace";
 
 export function profileFunding(profile: ProjectProfile, plans: AnnualPlan[]) {
@@ -57,6 +56,7 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
       title: source.proposal.title, date: source.proposal.startDate ?? "", venue: source.proposal.venueZone ?? "",
       mode: source.proposal.mode, host: source.proposal.provider, rationale: "", objectives: source.proposal.objectives,
       participants: source.proposal.count, budget: [{ category: "Estimated costs", amount: source.proposal.budget }], status: "Draft" });
+    setError(""); setRemoving(false); dialog.current?.showModal();
   }
   function change<K extends keyof ProjectProfile>(key: K, value: ProjectProfile[K]) {
     setDraft(old => old ? { ...old, [key]: value } : old);
@@ -97,37 +97,44 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
     <header className="profile-page-heading">
       <div className="profile-page-title"><p className="profile-eyebrow">LEARNING &amp; DEVELOPMENT <span>/</span> PLANNING</p>
         <h2>Project profiles</h2><p>Move an approved training intervention from plan to signed, funded project.</p></div>
-      {sources.length > 0 && <div className="profile-create"><span>{sources.length} approved intervention{sources.length === 1 ? "" : "s"} available</span>
-        <button className="primary" onClick={() => open()}>Create a profile <span aria-hidden="true">↗</span></button></div>}
     </header>
 
     <nav className="profile-process" aria-label="Project planning steps">
-      <span className="profile-process-intro">From annual plan to training</span>
+      <span className="profile-process-intro">THE WORKFLOW</span>
       <ol>
         <li aria-current={activeStep === 1 ? "step" : undefined}><button onClick={onPlans}><span className={activeStep === 1 ? "profile-step-number" : undefined}>01</span><strong>Annual plan</strong></button><i aria-hidden="true"/></li>
         <li aria-current={activeStep === 2 ? "step" : undefined}><span className={activeStep === 2 ? "profile-step-number" : undefined}>02</span><strong>Project profile</strong><i aria-hidden="true"/></li>
-        <li aria-current={activeStep === 3 ? "step" : undefined}><span className={activeStep === 3 ? "profile-step-number" : undefined}>03</span><strong>Sign &amp; fund</strong><i aria-hidden="true"/></li>
+        <li aria-current={activeStep === 3 ? "step" : undefined}><span className={activeStep === 3 ? "profile-step-number" : undefined}>03</span><strong>Approval &amp; funding</strong><i aria-hidden="true"/></li>
         <li aria-current={activeStep === 4 ? "step" : undefined}><span className={activeStep === 4 ? "profile-step-number" : undefined}>04</span><strong>Schedule</strong></li>
       </ol>
     </nav>
 
-    {!sources.length && <section className="profile-next-step" aria-labelledby="profile-next-title">
-      <div className="profile-next-index" aria-hidden="true">{profiles.length ? "✓" : "01"}</div>
-      <div className="profile-next-copy"><p>{profiles.length ? "UP TO DATE" : "FIRST, COMPLETE THE ANNUAL PLAN"}</p>
-        <h3 id="profile-next-title">{profiles.length ? "Every approved intervention has a profile." : "Finalize the annual plan before starting a profile."}</h3>
-        <p>{profiles.length ? "There are no remaining approved interventions to turn into project profiles. You can still review the profiles below." :
-          "Only interventions from an annual plan with all required approvals can be used here. This keeps project details, funding and training schedules tied to the approved plan."}</p>
-      </div>
-      <button className="profile-next-link" onClick={onPlans}>{profiles.length ? "Review annual plan" : "Go to annual plans"}<span aria-hidden="true">→</span></button>
+    {sources.length > 0 && <section className="profile-source-list" aria-labelledby="profile-source-title">
+      <div className="profile-source-heading"><div><p>FROM AN APPROVED ANNUAL PLAN</p><h3 id="profile-source-title">Ready to prepare</h3>
+        <span>Choose a training intervention. Its approved details will be brought into the project profile.</span></div>
+        <span className="profile-source-count">{sources.length} available</span></div>
+      <div className="profile-source-items">{sources.map(source => <article className="profile-source-item" key={source.key}>
+        <div className="profile-source-copy"><small>Annual plan · {source.plan.year}</small><h4>{source.intervention.title}</h4>
+          <p>{source.proposal.title}</p><div><span>{source.proposal.count} participants</span><span>{source.proposal.provider || "Provider to confirm"}</span>
+            <strong>{peso(source.proposal.budget)}</strong></div></div>
+        <button className="secondary" onClick={() => choose(source.key)}>Prepare profile <span aria-hidden="true">→</span></button>
+      </article>)}</div>
+    </section>}
+    {!profiles.length && !sources.length && <section className="profile-prerequisite" aria-labelledby="profile-prerequisite-title">
+      <span className="profile-prerequisite-mark" aria-hidden="true">01</span><div><p>FIRST STEP</p>
+        <h3 id="profile-prerequisite-title">An approved annual plan is needed to start a project profile.</h3>
+        <span>Once the plan has its required approvals, its training interventions will appear here ready to prepare.</span></div>
+      <button className="secondary" onClick={onPlans}>Open annual plans <span aria-hidden="true">→</span></button>
     </section>}
 
     {profiles.length > 0 && <>
       <div className="profile-overview-line">
-        <div><span className="profile-overview-number">{profiles.length.toString().padStart(2, "0")}</span>
-          <span className="profile-overview-label">project profile{profiles.length === 1 ? "" : "s"} in progress</span></div>
+        <div><span className="profile-overview-number">{profiles.length}</span>
+          <span className="profile-overview-label">project profile{profiles.length === 1 ? "" : "s"}</span></div>
         <div className="profile-overview-stage"><span><i className="profile-dot draft-dot"/>{draftCount} awaiting signature</span>
           <span><i className="profile-dot funding-dot"/>{fundedCount} need funding</span>
-          <span><i className="profile-dot ready-dot"/>{readyCount} ready to schedule</span></div>
+          <span><i className="profile-dot ready-dot"/>{readyCount} ready to schedule</span>
+          <span><i className="profile-dot scheduled-dot"/>{scheduledCount} scheduled</span></div>
       </div>
       <div className="profile-list-toolbar">
         <div className="profile-filter-list" role="group" aria-label="Filter project profiles">
@@ -161,9 +168,6 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
       </article>;
     })}
     {profiles.length > 0 && !visible.length && <div className="profile-no-results"><h3>No profiles found</h3><p>Try a different name or status.</p><button className="secondary" onClick={() => { setFilter("All profiles"); setQuery(""); }}>Clear search</button></div>}
-    {!profiles.length && sources.length > 0 && <section className="profile-first-draft"><div className="profile-first-count"><span>READY TO BEGIN</span><strong>{sources.length.toString().padStart(2, "0")}</strong><small>approved intervention{sources.length === 1 ? "" : "s"}</small></div>
-      <div><p>YOUR NEXT STEP</p><h3>Prepare the first project profile</h3><p>Choose an intervention to bring its title, proposed schedule, provider and participant estimate into the profile form. You can save a draft while collecting approval details.</p></div>
-      <button className="primary" onClick={() => open()}>Choose an intervention <span aria-hidden="true">→</span></button></section>}
     <Dialog dialogRef={dialog} className="dialog-wide" onClose={() => { setDraft(null); setError(""); }}>
       {removing && draft ? <div className="dialog-form">
         <DialogHeading icon="PP" title="Remove draft profile" description={draft.title || draft.reference}/>
@@ -173,8 +177,7 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
       </div> : <form className="dialog-form" onSubmit={save}>
         <DialogHeading icon="PP" title={draft ? "Project profile" : "New project profile"} description="Use an approved annual intervention as the source."/>
         <div className="dialog-body">
-          {!draft ? <DropdownMenu variant="select" label="Approved intervention" value="" placeholder="Choose an intervention" onChange={choose}
-            options={sources.map(s => ({ value: s.key, label: s.intervention.title + " · " + s.plan.year + " · " + s.proposal.title }))}/> : <>
+          {draft && <>
             <label className="field-label">Training title<input value={draft.title} onChange={e => change("title", e.target.value)}/></label>
             <div className="form-grid"><DatePicker label="Target date" name="profile-date" value={draft.date} onChange={v => change("date", v)}/>
               <label className="field-label">Venue or online link<input value={draft.venue} onChange={e => change("venue", e.target.value)}/></label></div>
