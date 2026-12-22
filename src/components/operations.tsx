@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
 import type { Training } from "../lib/training";
-import { downloadFile, storeFile, newRecordId, defaultRoomReadiness, implementationChecklist, type ApplicationPlan, type Participant, type Room, type RoomReadiness, type SeminarRecord, type Speaker, type Task, type WorkspaceData } from "../lib/workspace";
+import { downloadFile, storeFile, newRecordId, defaultRoomReadiness, implementationChecklist, type ApplicationPlan, type Participant, type ProjectProfile, type Room, type RoomReadiness, type SeminarRecord, type Speaker, type Task, type WorkspaceData } from "../lib/workspace";
 import { Dialog, DialogHeading } from "./ui/dialog";
 import { DatePicker } from "./ui/date-picker";
 import { DropdownMenu } from "./ui/dropdown-menu";
@@ -21,12 +21,31 @@ function addDays(date: string, amount: number) {
   return new Date(Date.UTC(year, month - 1, day + amount)).toISOString().slice(0, 10);
 }
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
-function printDocument(title: string, lines: string[]) {
+function printTrainingReport(training: Training, record: SeminarRecord, profile: ProjectProfile | undefined, applications: ApplicationPlan[]) {
   const win = window.open("", "_blank");
   if (!win) return false;
   win.opener = null;
-  win.document.write("<!doctype html><html><head><title>" + esc(title) + "</title><style>body{font:16px Arial,sans-serif;color:#182638;max-width:760px;margin:60px auto;padding:24px}h1{color:#103375}p{line-height:1.6}@media print{body{margin:20px}}</style></head><body><p>Land Transportation Office · Learning &amp; Development</p><h1>" + esc(title) + "</h1>" + lines.map(l => "<p>" + esc(l) + "</p>").join("") + "</body></html>");
-  win.document.close(); win.focus(); win.print(); return true;
+  const participants = record.participants.map((person, index) => "<tr><td>" + (index + 1) + "</td><td><strong>" + esc(person.name) + "</strong><small>" + esc(person.position + (person.office ? " · " + person.office : "")) + "</small></td><td><span class='attendance " + (person.attended ? "present" : "absent") + "'>" + (person.attended ? "Present" : "Absent") + "</span></td><td>" + esc(person.pre || "—") + "</td><td>" + esc(person.post || "—") + "</td><td>" + esc(person.evaluation || "—") + "</td></tr>").join("");
+  const tasks = record.tasks.map(task => "<tr><td>" + esc(task.phase) + "</td><td>" + esc(task.title) + "</td><td>" + esc(task.owner || "Unassigned") + "</td><td>" + esc(task.done ? "Complete" : "Not complete") + "</td></tr>").join("");
+  const attendance = record.participants.filter(person => person.attended).length;
+  const completedTasks = record.tasks.filter(task => task.done).length;
+  const dateLabel = new Date(training.date + "T12:00:00").toLocaleDateString("en-PH", { dateStyle: "long" });
+  win.document.write("<!doctype html><html><head><meta charset='utf-8'><title>Training completion report · " + esc(training.title) + "</title><style>" +
+    "*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#202b3a;font:12px Arial,'Segoe UI',sans-serif}.sheet{width:210mm;min-height:297mm;margin:20px auto;padding:15mm 16mm;background:#fff;box-shadow:0 2px 12px #15243a20}.masthead{display:flex;align-items:center;justify-content:center;gap:13px;padding:2px 0 13px;border-bottom:3px solid #123f91}.masthead img{width:67px;height:67px;object-fit:contain}.agency{text-align:center}.agency .republic{font-size:10px;letter-spacing:.06em;color:#46546a}.agency strong{display:block;margin:4px 0;color:#183d78;font-size:15px;letter-spacing:.035em}.agency span{font-size:10px;color:#46546a}.document-kicker{margin:20px 0 5px;color:#a20e27;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}.title{margin:0;color:#173b75;font-size:25px;line-height:1.18}.subtitle{margin:6px 0 17px;color:#5b6778;font-size:11px}.section{margin-top:17px;break-inside:avoid}.section-heading{display:flex;align-items:center;gap:8px;margin:0 0 9px;padding-bottom:6px;border-bottom:1px solid #ccd5e1;color:#173b75;font-size:13px}.section-heading i{width:4px;height:14px;background:#c8102e}.facts{display:grid;grid-template-columns:1fr 1fr;border:1px solid #d5dce6}.fact{min-height:47px;padding:8px 10px;border-right:1px solid #d5dce6;border-bottom:1px solid #d5dce6}.fact:nth-child(2n){border-right:0}.fact:nth-last-child(-n+2){border-bottom:0}.fact small,.metric small{display:block;margin-bottom:4px;color:#667388;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.fact strong{font-size:11px;font-weight:600}.metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #d5dce6}.metric{padding:10px;border-right:1px solid #d5dce6}.metric:last-child{border:0}.metric strong{display:block;margin-bottom:4px;color:#173b75;font-size:19px}.metric small{margin:0;text-transform:none;letter-spacing:0}.table{width:100%;border-collapse:collapse;font-size:10px}.table th{padding:7px 6px;background:#f0f3f7;color:#32435d;text-align:left;font-size:9px;letter-spacing:.035em}.table td{padding:7px 6px;border-bottom:1px solid #e0e5ec;vertical-align:top}.table small{display:block;margin-top:3px;color:#68758a;font-size:9px}.attendance{display:inline-block;padding:3px 6px;border-radius:10px;font-size:9px;font-weight:700}.present{color:#1d6447;background:#e7f2ec}.absent{color:#67552a;background:#f3efdf}.empty{padding:12px;border:1px dashed #cbd4df;color:#657287}.narrative{min-height:68px;padding:11px;border:1px solid #d5dce6;white-space:pre-wrap;line-height:1.5}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:42px;margin-top:35px;break-inside:avoid}.signature{padding-top:7px;border-top:1px solid #758197}.signature strong{display:block;color:#25334a;font-size:10px}.signature span{display:block;margin-top:4px;color:#667388;font-size:9px}.footer{margin-top:22px;padding-top:8px;border-top:1px solid #d5dce6;color:#768195;font-size:9px;text-align:center}@media print{body{background:#fff}.sheet{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}.section{break-inside:avoid}.table tr{break-inside:avoid}@page{size:A4 portrait;margin:14mm}}" +
+    "</style></head><body><main class='sheet'><header class='masthead'><img src='/lto-seal.png' alt='Land Transportation Office seal'><div class='agency'><div class='republic'>Republic of the Philippines · Department of Transportation</div><strong>LAND TRANSPORTATION OFFICE</strong><span>Learning and Development</span></div></header>" +
+    "<p class='document-kicker'>Learning and development · Session record</p><h1 class='title'>Training completion report</h1><p class='subtitle'>Official record of session delivery, attendance and follow-up</p>" +
+    "<section class='section'><h2 class='section-heading'><i></i>Session information</h2><div class='facts'>" +
+    "<div class='fact'><small>Training title</small><strong>" + esc(training.title) + "</strong></div><div class='fact'><small>Training date</small><strong>" + esc(dateLabel) + "</strong></div>" +
+    "<div class='fact'><small>Time</small><strong>" + esc(training.time || "Not recorded") + "</strong></div><div class='fact'><small>Venue</small><strong>" + esc(training.venue || "Not recorded") + "</strong></div>" +
+    "<div class='fact'><small>Host office</small><strong>" + esc(profile?.host || "Not recorded") + "</strong></div><div class='fact'><small>Project profile reference</small><strong>" + esc(profile?.reference || "Not recorded") + "</strong></div></div></section>" +
+    "<section class='section'><h2 class='section-heading'><i></i>Session summary</h2><div class='metrics'><div class='metric'><strong>" + record.participants.length + "</strong><small>Registered</small></div><div class='metric'><strong>" + attendance + "</strong><small>Attended</small></div><div class='metric'><strong>" + (record.participants.length ? Math.round(attendance / record.participants.length * 100) + "%" : "—") + "</strong><small>Attendance rate</small></div><div class='metric'><strong>" + completedTasks + " / " + record.tasks.length + "</strong><small>Implementation tasks complete</small></div></div></section>" +
+    "<section class='section'><h2 class='section-heading'><i></i>Participant attendance and assessment</h2>" + (participants ? "<table class='table'><thead><tr><th>#</th><th>Participant</th><th>Attendance</th><th>Pre</th><th>Post</th><th>Evaluation</th></tr></thead><tbody>" + participants + "</tbody></table>" : "<div class='empty'>No participants have been recorded for this session.</div>") + "</section>" +
+    "<section class='section'><h2 class='section-heading'><i></i>Implementation checklist</h2>" + (tasks ? "<table class='table'><thead><tr><th>Stage</th><th>Task</th><th>Owner</th><th>Status</th></tr></thead><tbody>" + tasks + "</tbody></table>" : "<div class='empty'>No implementation tasks have been recorded.</div>") + "</section>" +
+    "<section class='section'><h2 class='section-heading'><i></i>Workplace application follow-up</h2><div class='facts'><div class='fact'><small>Learning application plans recorded</small><strong>" + applications.length + "</strong></div><div class='fact'><small>Follow-up plans completed</small><strong>" + applications.filter(application => application.status === "Followed up").length + "</strong></div></div></section>" +
+    "<section class='section'><h2 class='section-heading'><i></i>Findings and recommendations</h2><div class='narrative'>" + esc(record.report || "No findings or recommendations have been recorded.") + "</div></section>" +
+    "<footer class='signatures'><div class='signature'><strong>Prepared by</strong><span>Name and signature · Date</span></div><div class='signature'><strong>Reviewed by</strong><span>Name and signature · Date</span></div></footer><div class='footer'>Learning and Development · Training completion report · " + esc(training.title) + "</div></main></body></html>");
+  win.addEventListener("load", () => { win.focus(); win.print(); }, { once: true });
+  win.document.close(); return true;
 }
 function printCertificate(name: string, training: Training) {
   const win = window.open("", "_blank");
@@ -317,16 +336,8 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate 
           <p>{page === "Attendance" ? "Register the people attending this session. You can mark attendance as they arrive." : "Start from Attendance to register participants. Their results and certificate details will appear here."}</p></div></div>}
         {page === "Certificates & reports" && <div className="work-group"><h3>Training report</h3>
           <label className="field-label">Findings and recommendations<textarea value={record.report} onChange={e => saveRecord({ ...record, report: e.target.value })}/></label>
-          <button className="secondary" onClick={() => { if (!printDocument("Training report", [
-            training.title, "Date: " + training.date, "Time: " + training.time, "Venue: " + training.venue,
-            "Host: " + (data.profiles.find(p => p.id === training.profileId)?.host || "Not recorded"),
-            "Registered: " + record.participants.length, "Attended: " + record.participants.filter(p => p.attended).length,
-            "Attendance rate: " + (record.participants.length ? Math.round(record.participants.filter(p => p.attended).length / record.participants.length * 100) + "%" : "No participants recorded"),
-            "Assessment records: " + record.participants.filter(p => p.pre || p.post || p.evaluation).length,
-            "Learning application plans: " + data.applications.filter(a => a.trainingId === training.id).length,
-            "Implementation tasks complete: " + record.tasks.filter(t => t.done).length + " of " + record.tasks.length,
-            "Findings and recommendations: " + (record.report || "Not recorded"),
-          ])) setError("Allow pop-ups to print the report."); }}>Print training report</button></div>}
+          <button className="secondary" onClick={() => { if (!printTrainingReport(training, record,
+            data.profiles.find(p => p.id === training.profileId), applicationPlans)) setError("Allow pop-ups to print the report."); }}>Print training report</button></div>}
       </>}
     </>}
     {error && !editing && <p role="alert" className="form-error">{error}</p>}
