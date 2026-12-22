@@ -85,7 +85,14 @@ try {
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: base });
-  await waitText("Set up the workspace");
+  await waitText("Set up Exedra");
+  const authDesktop = await evaluate("({scroll:document.documentElement.scrollWidth,viewport:innerWidth,card:document.querySelector('.auth-shell')?.getBoundingClientRect().width})");
+  assert(authDesktop.scroll <= authDesktop.viewport, "Sign-in screen overflows on desktop"); await capture("auth-setup");
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await new Promise(resolve => setTimeout(resolve, 150));
+  const authPhone = await evaluate("({scroll:document.documentElement.scrollWidth,viewport:innerWidth})");
+  assert(authPhone.scroll <= authPhone.viewport, "Sign-in screen overflows on mobile"); await capture("auth-setup-mobile");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await evaluate("document.querySelector('[name=name]').value='Pilot Admin'; document.querySelector('[name=email]').value='admin@example.test'; document.querySelector('[name=password]').value='test-password-1234'; document.querySelector('form').requestSubmit()");
   await waitText("Today’s work");
   const employeeCreated = await evaluate("(async()=>{const r=await fetch('/api/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Pilot Learner',email:'learner@example.test',password:'test-password-1234',role:'Employee'})});return r.status})()");

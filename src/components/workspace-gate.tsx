@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
 import type { Staff, WorkspaceData } from "../lib/workspace";
 import type { EmployeePortalData } from "../lib/employee";
 import { Dialog, DialogHeading } from "./ui/dialog";
@@ -51,18 +52,27 @@ export function WorkspaceGate({ children }: { children: (session: AppSession) =>
     } catch { setError("Sign out failed. Please try again."); }
   }
   if (session) return <>{error && <p role="alert" className="feedback">{error}</p>}{children({ ...session, logout: () => { void logout(); } })}</>;
-  return <main className="auth-screen"><section className="auth-card">
-    <p className="home-kicker">Exedra · LTO Learning &amp; Development</p>
-    <h1>{mode === "setup" ? "Set up the workspace" : "Staff sign in"}</h1>
-    <p>{mode === "setup" ? "Create the first administrator account for this workspace." : "Use your LTO account to open Exedra."}</p>
-    {mode === "loading" ? <p role="status">Opening workspace…</p> : <form onSubmit={submit}>
+  return <main className="auth-screen"><section className="auth-shell">
+    <aside className="auth-brand-panel">
+      <div className="auth-brand"><Image src="/lto-seal.png" alt="" width={58} height={58} priority/><span><strong>Exedra</strong><small>Learning &amp; Development</small></span></div>
+      <div className="auth-brand-copy"><p>LAND TRANSPORTATION OFFICE</p><h2>Learning work,<br/>kept in one place.</h2>
+        <span>Plan training, prepare sessions, and keep staff learning records together.</span></div>
+      <small className="auth-brand-foot">STAFF WORKSPACE · PHILIPPINES</small>
+    </aside>
+    <section className="auth-card" aria-labelledby="auth-title">
+      <p className="auth-kicker">{mode === "setup" ? "FIRST-TIME SETUP" : "L&D STAFF ACCESS"}</p>
+      <h1 id="auth-title">{mode === "setup" ? "Set up Exedra" : "Welcome back"}</h1>
+      <p className="auth-description">{mode === "setup" ? "Create the first administrator account for this workspace." : "Sign in with your work account to continue."}</p>
+      {mode === "loading" ? <p role="status">Opening workspace…</p> : <form onSubmit={submit}>
       {mode === "setup" && <label className="field-label">Full name<input name="name" required maxLength={100} autoComplete="name"/></label>}
       <label className="field-label">Work email<input name="email" type="email" required autoComplete="username"/></label>
       <label className="field-label">Password<input name="password" type="password" required minLength={mode === "setup" ? 12 : undefined} autoComplete={mode === "setup" ? "new-password" : "current-password"}/></label>
       {mode === "setup" && <small>Use at least 12 characters.</small>}
       {error && <p role="alert" className="form-error">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? "Please wait…" : mode === "setup" ? "Create administrator account" : "Sign in"}</button>
-    </form>}
+      </form>}
+      <p className="auth-help">Having trouble signing in? Contact your Exedra administrator.</p>
+    </section>
   </section></main>;
 }
 
