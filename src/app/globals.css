@@ -1142,7 +1142,7 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 .application-queue-tabs button span { display: grid; place-items: center; min-width: 18px; height: 18px; padding-inline: 4px; border-radius: 10px; color: #657083; background: #ebe7dc; font-size: 10px; }
 .application-queue-tabs button[aria-pressed="true"] span { color: #5c461b; background: #e9dfc9; }
 .ops-local-nav { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 clamp(16px, 2.4vw, 32px); border-bottom: 1px solid var(--line); background: #fff; }
-.ops-local-nav > span { flex: none; color: #58677d; font-size: 11px; font-weight: 700; }
+.ops-local-nav > .ops-local-nav-home { min-height: 42px; color: #173d77; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .ops-local-nav > div { display: flex; align-items: stretch; gap: 15px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .ops-local-nav button { flex: none; min-height: 42px; padding: 8px 0; border: 0; border-bottom: 2px solid transparent; color: #637186; background: transparent; font-size: 11px; font-weight: 550; }
 .ops-local-nav button[aria-current="page"] { border-bottom-color: #c8102e; color: #173d77; font-weight: 700; }
@@ -1400,7 +1400,7 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 }
 @media (max-width: 650px) {
   .ops-local-nav { grid-template-columns: 1fr; gap: 0; padding-inline: 14px; }
-  .ops-local-nav > span { padding-top: 10px; }
+  .ops-local-nav > .ops-local-nav-home { justify-self: start; min-height: 32px; }
   .ops-local-nav > div { gap: 14px; }
   .ops-local-nav button { min-height: 38px; }
   .ops-implementation-plans { grid-template-columns: minmax(0, 1fr); gap: 0; }

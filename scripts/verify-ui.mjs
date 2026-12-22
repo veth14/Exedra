@@ -96,6 +96,10 @@ try {
   await evaluate("location.reload()"); await waitText("Today’s work"); await page("Project profiles"); await waitText("Ready to prepare"); await capture("profiles-ready");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim().startsWith('Prepare profile')).click()");
   await waitText("Save draft"); await evaluate("document.querySelector('.dialog-footer button.secondary').click()");
+  await page("Implementation plans");
+  await evaluate("[...document.querySelectorAll('.ops-local-nav button')].find(b=>b.innerText.trim()==='Training work').click()");
+  await waitText("Trainings");
+  assert(await evaluate("document.querySelector('.page-heading h1')?.innerText==='Trainings'"), "Training work link did not open Trainings");
   await page("Implementation plans"); await capture("implementation");
   await page("Learning application plans"); await capture("applications");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add learner plan').click()");

@@ -156,7 +156,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate 
     page === "Assessments" ? `${record.participants.filter(p => p.attended && (p.pre || p.post || p.evaluation)).length} with results recorded` :
     `${record.participants.filter(p => p.attended).length} eligible to receive a certificate`;
   return <section className={"work-panel ops-work ops-" + page.toLowerCase().replaceAll(/[^a-z]+/g, "-")}>
-    <nav className="ops-local-nav" aria-label="Training work pages"><span>Training work</span><div>
+    <nav className="ops-local-nav" aria-label="Training work pages"><button className="ops-local-nav-home" onClick={() => onNavigate("Trainings")}>Training work</button><div>
       {operationNav.filter(item => allowed.includes(item)).map(item => <button key={item} aria-current={page === item ? "page" : undefined}
         onClick={() => onNavigate(item)}>{item}</button>)}
     </div></nav>
