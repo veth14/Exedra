@@ -6,6 +6,7 @@ import type { Training } from "../lib/training";
 import { Dialog, DialogHeading } from "./ui/dialog";
 import { DatePicker } from "./ui/date-picker";
 import type { Speaker } from "../lib/workspace";
+import type { Assessment } from "../lib/assessment";
 
 export function profileFunding(profile: ProjectProfile, plans: AnnualPlan[]) {
   const plan = plans.find(p => p.id === profile.planId);
@@ -17,9 +18,9 @@ export function profileFunding(profile: ProjectProfile, plans: AnnualPlan[]) {
   const eligible = Boolean(plan && planStatus(plan) === "Approval recorded" && profile.status === "Approved" && cost > 0 && cost <= allocation && funded >= cost);
   return { funded, cost, allocation, eligible };
 }
-export function ProjectProfiles({ profiles, onChange, plans, proposals, trainings, speakers, onSchedule, onPlans }: {
+export function ProjectProfiles({ profiles, onChange, plans, proposals, trainings, speakers, assessments, onSchedule, onPlans }: {
   profiles: ProjectProfile[]; onChange: (v: ProjectProfile[]) => void; plans: AnnualPlan[]; proposals: CalendarProposal[];
-  trainings: Training[]; speakers: Speaker[]; onSchedule: (p: ProjectProfile) => void; onPlans: () => void;
+  trainings: Training[]; speakers: Speaker[]; assessments: Assessment[]; onSchedule: (p: ProjectProfile) => void; onPlans: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<ProjectProfile | null>(null);
@@ -120,7 +121,7 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
         <div className="profile-source-copy"><small>Annual plan · {source.plan.year}</small><h4>{source.intervention.title}</h4>
           <p>{source.proposal.title}</p><div><span>{source.proposal.count} participants</span><span>{source.proposal.provider || "Provider to confirm"}</span>
             <strong>{peso(source.proposal.budget)}</strong></div>
-          {source.proposal.nomineeAssessmentIds?.length ? <p className="profile-nominee-note">{source.proposal.nomineeAssessmentIds.length} TNA nominee{source.proposal.nomineeAssessmentIds.length === 1 ? "" : "s"} will carry into attendance.</p> : null}</div>
+          {source.proposal.nomineeAssessmentIds?.length ? <p className="profile-nominee-note">TNA nominees: {source.proposal.nomineeAssessmentIds.map(id => assessments.find(person => person.id === id)?.name).filter(Boolean).join(", ")}. Names will carry into attendance.</p> : null}</div>
         <button className="secondary" onClick={() => choose(source.key)}>Prepare profile <span aria-hidden="true">→</span></button>
       </article>)}</div>
     </section>}
