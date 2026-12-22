@@ -1,0 +1,33 @@
+# Exedra capstone work plan
+
+## Product principle
+
+Exedra should reduce the work L&D staff have to repeat, chase, and reconcile. Staff keep control of review, approval, and judgment. A screen is useful when it makes the next action clear or carries trusted information forward to the next step.
+
+## Source scope
+
+- Capstone PRD: website, employee mobile app, training workflow, and a low-cost smart learning space.
+- Web/mobile system flowchart: pre-seminar, in-seminar, and post-seminar journeys.
+- Web/mobile use cases: the specific employee and L&D actions, including a number explicitly marked pending.
+- Prior LTO interview: staff workflow, physical signing, funding records, follow-up, feasibility, and constraints.
+
+## Work list
+
+| Status | Task | What it should make easier |
+| --- | --- | --- |
+| Done | Map the capstone flow and current prototype | Show what exists, what is partial, and what depends on mobile, email, or physical equipment. |
+| Done | Keep one selected training session while staff move between operations pages | Prevent staff from repeatedly selecting a session or entering records under the wrong training. |
+| Done | Make a session’s outstanding work visible in one place | Show per-session preparation, delivery, closeout, attendance, and follow-up counts with a direct next-step action. |
+| Planned | Add a participant-facing mobile experience with its own safe account and data access | Let employees see their invitations, learning record, and certificates without exposing L&D records. |
+| Planned | Connect nominations, invitations, RSVP, participant counts, and attendance | Reduce manual chasing and duplicate entry while preserving staff review. Email, push, and check-in hardware need a real service/device before they can be live. |
+| Planned | Improve assessments, learning milestones, and certificate access | Carry results forward into learning records and make completed training easy to prove. |
+| Planned | Improve TNA/ATIP intake, document generation, and training feasibility checks | Reduce retyping and help staff find gaps, allocations, and missing information. File reading must be reviewed against the actual LTO forms and competency catalogue. |
+| Planned | Connect speakers, materials, venue readiness, and seminar preparation | Keep session details together and remove avoidable coordination. |
+| Planned | Define a small, honest equipment-control boundary for the smart space | Make room checks useful now and leave real controls behind a tested device integration. |
+| Planned | Review reporting, analytics, accessibility, permissions, and end-to-end workflow | Make sure information flows through the whole process without claiming unavailable integrations. |
+
+## Delivery notes
+
+- The current repository is a web prototype. It does not yet contain an employee mobile application or live email/push or equipment integrations.
+- The flowchart and use-case diagram intentionally mark several items as pending. Those stay labeled as open decisions until the project team resolves them.
+- Continue in small, verifiable changes. Do not represent sample records or manual steps as live integrations.

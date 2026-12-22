@@ -132,16 +132,17 @@ const nav: { label: string; icon: IconName }[] = [
   { label: "Calendar", icon: "calendar" }, { label: "Training needs", icon: "check" },
   { label: "Annual plans", icon: "file" }, { label: "Project profiles", icon: "file" },
 ];
-const extras = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+const extras = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
 const hrPages = ["Overview", "Trainings", "Training needs", "Learning application plans", "Attendance", "Assessments", "Certificates & reports"];
 const ldPages = ["Overview", "Trainings", "Calendar", "Training needs", "Annual plans", "Project profiles", ...extras.filter(p => p !== "Learning application plans")];
-const operationPages = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+const operationPages = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
 export default function Home() { return <WorkspaceGate>{session => <Workspace session={session}/>}</WorkspaceGate>; }
 function Workspace({ session }: { session: WorkspaceSession }) {
   const [data, setData] = useState(session.data);
   const save = useWorkspaceSave(data, session.version);
   const update = (patch: Partial<WorkspaceData>) => setData(old => ({ ...old, ...patch }));
   const [page, setPage] = useState("Overview");
+  const [activeTrainingId, setActiveTrainingId] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [calendarView, setCalendarView] = useState<"planning" | "sessions">("planning");
   const [year, setYear] = useState(2027);
@@ -202,7 +203,7 @@ function Workspace({ session }: { session: WorkspaceSession }) {
     { title: "Consolidate calendar proposals", description: "Proposals still being prepared", page: "Calendar", count: data.proposals.filter(p => p.status === "Proposed").length },
     { title: "Review annual plans", description: "Plans awaiting signatures", page: "Annual plans", count: data.annualPlans.filter(p => planStatus(p) === "Awaiting signature").length },
     { title: "Prepare project profiles", description: "Draft profiles requiring attention", page: "Project profiles", count: data.profiles.filter(p => p.status === "Draft").length },
-    { title: "Complete implementation tasks", description: "Open tasks across approved sessions", page: "Implementation plans", count:
+    { title: "Complete implementation tasks", description: "Open sessions with work to complete", page: "Training work", count:
       data.seminars.reduce((n, s) => n + s.tasks.filter(t => !t.done).length, 0) +
       data.trainings.filter(t => t.status === "Approved" && !data.seminars.some(s => s.trainingId === t.id)).length * implementationChecklist.length },
     { title: "Follow up learning plans", description: "Agreed plans due for follow-up", page: "Learning application plans", count: data.applications.filter(a => a.status === "Agreed" && a.followUp <= today).length },
@@ -262,7 +263,8 @@ function Workspace({ session }: { session: WorkspaceSession }) {
         <TrainingDirectory items={sorted} onOpen={id => open("detail", id)}/>
       </> : page === "Project profiles" ? <ProjectProfiles profiles={data.profiles} onChange={v => update({ profiles: v })} plans={data.annualPlans}
         proposals={data.proposals} trainings={data.trainings} speakers={data.speakers} onSchedule={p => open("schedule", 0, p)} onPlans={() => go("Annual plans")}/> :
-      operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name} allowed={allowed} onNavigate={go}/> : null}
+      operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name} allowed={allowed}
+        onNavigate={go} trainingId={activeTrainingId} onTrainingIdChange={setActiveTrainingId}/> : null}
     </main>
     <Dialog dialogRef={dialog} onClose={() => { setModal(null); setError(""); }}>
       {modal === "upload" ? <form className="dialog-form" onSubmit={upload}>

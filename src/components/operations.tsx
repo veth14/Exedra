@@ -60,12 +60,11 @@ function printCertificate(name: string, training: Training) {
   win.addEventListener("load", () => { win.focus(); win.print(); }, { once: true });
   return true;
 }
-const operationNav = ["Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
-export function Operations({ page, data, update, staffName, allowed, onNavigate }: {
+const operationNav = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
+export function Operations({ page, data, update, staffName, allowed, onNavigate, trainingId, onTrainingIdChange }: {
   page: string; data: WorkspaceData; update: (patch: Partial<WorkspaceData>) => void; staffName: string;
-  allowed: string[]; onNavigate: (page: string) => void;
+  allowed: string[]; onNavigate: (page: string) => void; trainingId: string; onTrainingIdChange: (id: string) => void;
 }) {
-  const [trainingId, setTrainingId] = useState("");
   const [editing, setEditing] = useState<"speaker" | "room" | "room-check" | "participant" | "application" | "task" | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
   const [date, setDate] = useState("");
@@ -143,7 +142,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate 
   function area(label: string, name: string, value = "", required = true) {
     return <label className="field-label">{label}<textarea name={name} defaultValue={value} required={required}/></label>;
   }
-  const trainingPicker = <DropdownMenu variant="select" label="Training session" value={String(id)} onChange={setTrainingId}
+  const trainingPicker = <DropdownMenu variant="select" label="Training session" value={String(id)} onChange={onTrainingIdChange}
     options={availableTrainings.map(t => ({ value: String(t.id), label: t.title + " · " + t.date }))}/>;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Manila" });
   const dueSoonUntil = addDays(today, 14);
@@ -162,6 +161,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate 
   const visibleRooms = data.rooms.filter(r => (r.name + " " + r.equipment).toLowerCase().includes(query.toLowerCase()));
   const visibleParticipants = record.participants.filter(p => (p.name + " " + p.office + " " + p.position).toLowerCase().includes(query.toLowerCase()));
   const pageDetails: Record<string, { number: string; section: string; description: string }> = {
+    "Training work": { number: "", section: "SESSION WORK", description: "See what each approved session still needs, then continue with the next step." },
     "Implementation plans": { number: "01", section: "DELIVERY CHECKLIST", description: "Keep preparation, delivery and follow-up work together for each session." },
     "Learning application plans": { number: "02", section: "AFTER THE TRAINING", description: "Agree how each learner will use the training at work, then record the follow-up." },
     Speakers: { number: "03", section: "PEOPLE AND RESOURCES", description: "Keep speaker details in one place and link them to project profiles." },
@@ -175,7 +175,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate 
     page === "Assessments" ? `${record.participants.filter(p => p.attended && (p.pre || p.post || p.evaluation)).length} with results recorded` :
     `${record.participants.filter(p => p.attended).length} eligible to receive a certificate`;
   return <section className={"work-panel ops-work ops-" + page.toLowerCase().replaceAll(/[^a-z]+/g, "-")}>
-    <nav className="ops-local-nav" aria-label="Training work pages"><button className="ops-local-nav-home" onClick={() => onNavigate("Trainings")}>Training work</button><div>
+    <nav className="ops-local-nav" aria-label="Training work pages"><div>
       {operationNav.filter(item => allowed.includes(item)).map(item => <button key={item} aria-current={page === item ? "page" : undefined}
         onClick={() => onNavigate(item)}>{item}</button>)}
     </div></nav>
@@ -184,7 +184,40 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate 
       {page === "Speakers" && <button className="primary" onClick={() => open("speaker")}>Add speaker</button>}
       {page === "Room controls" && <button className="primary" onClick={() => open("room")}>Add room</button>}
     </header>
-    {page === "Speakers" ? <>
+    {page === "Training work" ? <>
+      <div className="training-work-summary">
+        <div><strong>{availableTrainings.length}</strong><span>Approved sessions</span></div>
+        <div><strong>{availableTrainings.reduce((total, item) => total +
+          (data.seminars.find(entry => entry.trainingId === item.id) ?? fresh(item.id)).tasks.filter(task => !task.done).length, 0)}</strong><span>Checklist items open</span></div>
+        <div><strong>{data.applications.filter(item => item.status !== "Followed up" && item.followUp <= today).length}</strong><span>Follow-ups due</span></div>
+      </div>
+      {!availableTrainings.length ? <div className="ops-empty"><div><h3>No approved sessions yet</h3><p>Approved trainings will appear here when there is work to prepare or complete.</p></div>
+        <button className="secondary" onClick={() => onNavigate("Trainings")}>Open trainings</button></div> :
+        <div className="training-work-list">{availableTrainings.slice().sort((a, b) => a.date.localeCompare(b.date)).map(item => {
+          const itemRecord = data.seminars.find(entry => entry.trainingId === item.id) ?? fresh(item.id);
+          const openTasks = itemRecord.tasks.filter(task => !task.done);
+          const phases: Task["phase"][] = ["Preparation", "Delivery", "Closure"];
+          const attended = itemRecord.participants.filter(person => person.attended).length;
+          const nextTask = openTasks[0];
+          const nextTaskName = nextTask?.title.toLowerCase() ?? "";
+          const nextPage = nextTaskName.includes("assessment") ? "Assessments" : nextTaskName.includes("attendance") ? "Attendance" :
+            nextTask?.phase === "Closure" ? "Certificates & reports" : nextTask ? "Implementation plans" : "Certificates & reports";
+          const nextLabel = nextTaskName.includes("assessment") ? "Continue with assessments" : nextTaskName.includes("attendance") ? "Continue with attendance" :
+            nextTask?.phase === "Closure" ? "Continue session closeout" : nextTask ? "Continue preparation" : "Review session records";
+          return <article className="training-work-card" key={item.id}>
+            <header><div><small>{new Date(item.date + "T12:00:00").toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</small>
+              <h3>{item.title}</h3><p>{item.time || "Time not set"} <span>·</span> {item.venue || "Venue not set"}</p></div>
+              <span className={openTasks.length ? "training-work-state in-progress" : "training-work-state complete"}>{openTasks.length ? "Work in progress" : "Checklist complete"}</span></header>
+            <div className="training-work-progress" aria-label={openTasks.length + " checklist items remaining"}>
+              {phases.map(phase => { const items = itemRecord.tasks.filter(task => task.phase === phase); const done = items.filter(task => task.done).length;
+                return <div key={phase}><span>{phase}</span><strong>{done} / {items.length}</strong><i><b style={{ width: (items.length ? done / items.length * 100 : 0) + "%" }}/></i></div>;
+              })}
+            </div>
+            <footer><span>{itemRecord.participants.length} recorded <i>·</i> {item.participants} planned <i>·</i> {attended} attended <i>·</i> {data.applications.filter(plan => plan.trainingId === item.id).length} learning plans</span>
+              <button className="primary" onClick={() => { onTrainingIdChange(String(item.id)); onNavigate(nextPage); }}>{nextLabel}<span aria-hidden="true">→</span></button></footer>
+          </article>;
+        })}</div>}
+    </> : page === "Speakers" ? <>
       <div className="ops-overview">
         <div><strong>{data.speakers.length}</strong><span>Resource speakers</span></div>
         <div><strong>{data.profiles.filter(p => p.speakerIds?.length).length}</strong><span>Linked to project profiles</span></div>

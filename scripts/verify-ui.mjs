@@ -53,12 +53,12 @@ try {
   }
   async function evaluate(expression) {
     const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   }
   async function waitText(text) {
     for (let i = 0; i < 100; i++) {
-      if (await evaluate("document.body.innerText.includes(" + JSON.stringify(text) + ")")) return;
+      if (await evaluate("Boolean(document.body?.innerText.includes(" + JSON.stringify(text) + "))")) return;
       await new Promise(resolve => setTimeout(resolve, 120));
     }
     throw new Error("Missing page text " + text);
@@ -98,10 +98,20 @@ try {
   await waitText("Save draft"); await evaluate("document.querySelector('.dialog-footer button.secondary').click()");
   await page("Implementation plans");
   await evaluate("[...document.querySelectorAll('.ops-local-nav button')].find(b=>b.innerText.trim()==='Training work').click()");
-  await waitText("Trainings");
-  assert(await evaluate("document.querySelector('.page-heading h1')?.innerText==='Trainings'"), "Training work link did not open Trainings");
-  await page("Implementation plans"); await capture("implementation");
+  await waitText("Approved sessions");
+  assert(await evaluate("document.querySelector('.ops-page-title h2')?.innerText==='Training work'"), "Training work link did not open the session work overview");
+  assert(await evaluate("document.body.innerText.includes('28 planned')"), "Training work overview did not show the planned participant count");
+  await capture("training-work");
+  await evaluate("document.querySelectorAll('.training-work-card button.primary')[1].click()");
+  await waitText("Session checklist");
+  assert(await evaluate("document.querySelector('.ops-page-title h2')?.innerText==='Implementation plans'&&document.querySelector('.ops-session-picker [role=combobox]')?.innerText.includes('Digital Records Orientation')"), "Session work action did not open the right training checklist");
+  await capture("implementation");
+  await evaluate("document.querySelector('.ops-session-picker [role=combobox]').click()");
+  await new Promise(resolve => setTimeout(resolve, 120));
+  const selectedTraining = await evaluate("(()=>{const option=[...document.querySelectorAll('[role=option]')].find(o=>o.getAttribute('aria-selected')==='false');if(!option)throw new Error('UI check needs more than one approved training');const label=option.innerText;option.click();return label})()");
+  await waitText(selectedTraining.split(" · ")[0]);
   await page("Learning application plans"); await capture("applications");
+  assert(await evaluate("document.querySelector('.ops-session-picker [role=combobox]')?.innerText.includes(" + JSON.stringify(selectedTraining) + ")"), "Selected training did not carry into Learning application plans");
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Add learner plan').click()");
   await fill('[name=learner]', "Pilot Learner");
   await fill('[name=objective]', "Apply the training at work");
