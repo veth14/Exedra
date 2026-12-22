@@ -49,7 +49,7 @@ This audit compares the current web prototype with `Exedra_Use_Case_Web_Mobile.d
 | WEB-34 | Update competency gap records | Partial / manual | Staff can record a dated supervisor review against an attended session and competency. The original TNA remains unchanged; no competency gap is automatically recalculated from seminar scores. |
 | WEB-35 | Send follow-up exam | Not implemented | Learning application plans support scheduled three-month follow-up and an outcome, but no follow-up exam or delivery channel exists. |
 | WEB-36 | Push certificate + badge to app | Partial / manual | An employee can open a certificate from the responsive web learning page. There is no native app push or completion badge. |
-| WEB-37 | View descriptive analytics | Partial / manual | Work queues and session summaries show operational counts. There is no dedicated analytics dashboard or validated longitudinal metrics. |
+| WEB-37 | View descriptive analytics | Partial / manual | The Activity report summarizes approved sessions, recorded attendance, issued certificates, overdue follow-ups, and repeated gaps from reviewed TNA records. Counts depend on linked, staff-entered data; it does not measure training effectiveness or provide validated longitudinal comparisons. |
 | WEB-38 | View prescriptive analytics | Partial / manual | Calendar proposals can be suggested from recorded TNA gaps. These are staff-facing starting points, not predictive or prescriptive analytics. |
 
 ## Employee app use cases

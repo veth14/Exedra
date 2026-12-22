@@ -11,6 +11,7 @@ import { PlanningCalendar } from "../components/planning-calendar";
 import { ProjectProfiles, profileFunding } from "../components/project-profiles";
 import { Operations } from "../components/operations";
 import { EmployeePortal } from "../components/employee-portal";
+import { ActivityReport } from "../components/activity-report";
 import { WorkspaceGate, StaffManager, type EmployeeSession, type WorkspaceSession } from "../components/workspace-gate";
 import { useWorkspaceSave } from "../components/use-workspace-save";
 import { downloadFile, storeFile, newRecordId, implementationChecklist, seminarForTraining, type ProjectProfile, type WorkspaceData } from "../lib/workspace";
@@ -133,8 +134,8 @@ const nav: { label: string; icon: IconName }[] = [
   { label: "Calendar", icon: "calendar" }, { label: "Training needs", icon: "check" },
   { label: "Annual plans", icon: "file" }, { label: "Project profiles", icon: "file" },
 ];
-const extras = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
-const hrPages = ["Overview", "Trainings", "Training needs", "Learning application plans", "Attendance", "Assessments", "Certificates & reports"];
+const extras = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Activity report", "Room controls"];
+const hrPages = ["Overview", "Trainings", "Training needs", "Learning application plans", "Attendance", "Assessments", "Certificates & reports", "Activity report"];
 const ldPages = ["Overview", "Trainings", "Calendar", "Training needs", "Annual plans", "Project profiles", ...extras.filter(p => p !== "Learning application plans")];
 const operationPages = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
 export default function Home() { return <WorkspaceGate>{session => session.staff.role === "Employee" ?
@@ -269,6 +270,7 @@ function Workspace({ session }: { session: WorkspaceSession }) {
         <TrainingDirectory items={sorted} onOpen={id => open("detail", id)}/>
       </> : page === "Project profiles" ? <ProjectProfiles profiles={data.profiles} onChange={v => update({ profiles: v })} plans={data.annualPlans}
         proposals={data.proposals} trainings={data.trainings} speakers={data.speakers} assessments={data.assessments} onSchedule={p => open("schedule", 0, p)} onPlans={() => go("Annual plans")}/> :
+      page === "Activity report" ? <ActivityReport year={year} trainings={data.trainings} seminars={data.seminars} assessments={data.assessments} applications={data.applications}/> :
       operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name} allowed={allowed}
         onNavigate={go} trainingId={activeTrainingId} onTrainingIdChange={setActiveTrainingId}/> : null}
     </main>

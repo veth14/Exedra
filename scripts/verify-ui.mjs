@@ -81,7 +81,7 @@ try {
       await new Promise(resolve => setTimeout(resolve, 150));
       await evaluate("[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText.trim()===" + JSON.stringify(name) + ").click()");
     }
-    await waitText(name === "Learning application plans" ? "FOLLOW-UP QUEUE" : name);
+    await waitText(name === "Learning application plans" ? "FOLLOW-UP QUEUE" : name === "Activity report" ? "Training activity" : name);
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: base });
@@ -171,6 +171,10 @@ try {
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Check room readiness').click()");
   await evaluate("document.querySelectorAll('.dialog-form input[type=checkbox]').forEach(e=>{e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})");
   await submitDialog(); await waitText("Ready");
+  await page("Activity report"); await waitText("Training activity");
+  const activityDesktop = await evaluate("({scroll:document.documentElement.scrollWidth,viewport:innerWidth})");
+  assert(activityDesktop.scroll <= activityDesktop.viewport, "Activity report overflows on desktop");
+  await capture("activity-report");
   const layout = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth, menuOpen:document.querySelector('[role=menu][popover]:popover-open')!==null})");
   assert(layout.scroll <= layout.viewport, "Wide page overflows at desktop size");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
@@ -190,6 +194,10 @@ try {
   await page("Implementation plans");
   const implementationPhone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth})");
   assert(implementationPhone.scroll <= implementationPhone.viewport, "Implementation plans page overflows on mobile");
+  await page("Activity report");
+  const activityPhone = await evaluate("({scroll:document.documentElement.scrollWidth,viewport:innerWidth})");
+  assert(activityPhone.scroll <= activityPhone.viewport, "Activity report overflows on mobile");
+  await capture("activity-report-mobile");
   await capture("implementation-mobile");
   const employeeLogin = await evaluate("(async()=>{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',email:'learner@example.test',password:'test-password-1234'})});return r.status})()");
   assert.equal(employeeLogin, 200, "Employee could not sign in");
@@ -203,8 +211,8 @@ try {
   const employeePhone = await evaluate("({scroll:document.documentElement.scrollWidth, viewport:innerWidth, personalRecord:document.body.innerText.includes('Maria Santos'), certificate:document.body.innerText.includes('Open certificate')})");
   assert(employeePhone.scroll <= employeePhone.viewport, "Employee learning page overflows on mobile");
   assert(employeePhone.personalRecord && employeePhone.certificate, "Employee learning page did not show the linked personal record");
-  console.log("Screen checks passed for every page from project profiles through room controls at desktop, plus project profiles, implementation plans and room controls on mobile. " +
-    JSON.stringify({ desktop: layout, mobile: phone, roomMobile: roomPhone, implementationMobile: implementationPhone, employeeMobile: employeePhone }));
+  console.log("Screen checks passed for project and session workflows, activity report and employee learning at desktop and mobile sizes. " +
+    JSON.stringify({ desktop: layout, activityDesktop, mobile: phone, roomMobile: roomPhone, implementationMobile: implementationPhone, activityMobile: activityPhone, employeeMobile: employeePhone }));
 } catch (error) {
   console.error(error);
   throw error;
