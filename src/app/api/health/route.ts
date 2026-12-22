@@ -3,7 +3,7 @@ import { validWorkflow } from "../../../lib/workspace-validation";
 
 export const runtime = "nodejs";
 export async function GET(request: Request) {
-  const staff = getStaff(tokenFrom(request));
+  const staff = await getStaff(tokenFrom(request));
   if (!staff) return Response.json({ error: "Sign in required." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   if (staff.role !== "IT" && staff.role !== "Admin") return Response.json({ error: "IT access required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
 
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   let version = 0;
   let records = { trainings: 0, assessments: 0, sessions: 0, files: 0 };
   try {
-    const workspace = readWorkspace();
+    const workspace = await readWorkspace();
     version = workspace.version;
     const data = workspace.data;
     const valid = validWorkflow(data, data);

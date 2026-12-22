@@ -12,3 +12,6 @@ out/
 *.log
 .vercel/
 .exedra-data/
+
+.vercel
+.env*

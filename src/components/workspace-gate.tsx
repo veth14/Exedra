@@ -20,8 +20,8 @@ export function WorkspaceGate({ children }: { children: (session: AppSession) =>
   async function load() {
     try {
       const response = await fetch("/api/session", { cache: "no-store" });
-      if (!response.ok) throw new Error();
       const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The workspace could not be opened. Please try again.");
       if (result.staff) {
         if (result.staff.role === "Employee") {
           const employee = await fetch("/api/employee", { cache: "no-store" });
@@ -39,7 +39,7 @@ export function WorkspaceGate({ children }: { children: (session: AppSession) =>
         if (!workspace.ok) throw new Error();
         setSession({ staff: result.staff, ...await workspace.json() });
       } else setMode(result.setup ? "setup" : "login");
-    } catch { setError("The workspace could not be opened. Please try again."); setMode("login"); }
+    } catch (problem) { setError(problem instanceof Error ? problem.message : "The workspace could not be opened. Please try again."); setMode("login"); }
   }
   useEffect(() => { void Promise.resolve().then(load); }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {

@@ -4,12 +4,12 @@ import { getStaff, readWorkspace, sameOrigin, saveEmployeeRsvp, tokenFrom } from
 
 export const runtime = "nodejs";
 export async function GET(request: Request) {
-  const staff = getStaff(tokenFrom(request));
+  const staff = await getStaff(tokenFrom(request));
   if (!staff) return Response.json({ error: "Sign in required." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   if (staff.role !== "Employee") return Response.json({ error: "This service is for employee accounts." }, { status: 403, headers: { "Cache-Control": "no-store" } });
 
   const email = staff.email.trim().toLowerCase();
-  const data = readWorkspace().data;
+  const data = (await readWorkspace()).data;
   const assessment = data.assessments
     .filter(item => item.email?.trim().toLowerCase() === email && item.status === "Reviewed")
     .sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   return Response.json(result, { headers: { "Cache-Control": "no-store", "Vary": "Cookie" } });
 }
 export async function POST(request: Request) {
-  const staff = getStaff(tokenFrom(request));
+  const staff = await getStaff(tokenFrom(request));
   if (!staff) return Response.json({ error: "Sign in required." }, { status: 401 });
   if (staff.role !== "Employee" || !sameOrigin(request)) return Response.json({ error: "Request not allowed." }, { status: 403 });
   try {
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     if (!Number.isSafeInteger(body.trainingId) || !["Going", "Unable"].includes(body.response)) {
       return Response.json({ error: "Choose a response for a training session." }, { status: 400 });
     }
-    const result = saveEmployeeRsvp(staff, body.trainingId, body.response);
+    const result = await saveEmployeeRsvp(staff, body.trainingId, body.response);
     if ("error" in result) return Response.json({ error: result.error }, { status: result.error === "not-found" ? 404 : 400 });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "The response could not be saved." }, { status: 400 }); }
