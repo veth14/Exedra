@@ -9,6 +9,11 @@ function timeRange(value: string) {
 }
 
 export function validWorkflow(previous: WorkspaceData, next: WorkspaceData) {
+  const validNominees = (ids?: number[]) => ids === undefined || (Array.isArray(ids) && new Set(ids).size === ids.length &&
+    ids.every(id => Number.isSafeInteger(id) && next.assessments.some(assessment => assessment.id === id)));
+  if (next.proposals.some(proposal => !validNominees(proposal.nomineeAssessmentIds)) ||
+    next.profiles.some(profile => !validNominees(profile.nomineeAssessmentIds)) ||
+    next.trainings.some(training => !validNominees(training.nomineeAssessmentIds))) return false;
   for (const plan of next.annualPlans) {
     for (let index = 0; index < signatureRoles.length; index++) {
       const role = signatureRoles[index];

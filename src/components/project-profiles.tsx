@@ -57,7 +57,8 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
     setDraft({ id, reference, planId: source.plan.id, interventionId: source.intervention.id, proposalId: source.proposal.id,
       title: source.proposal.title, date: source.proposal.startDate ?? "", venue: source.proposal.venueZone ?? "",
       mode: source.proposal.mode, host: source.proposal.provider, rationale: "", objectives: source.proposal.objectives,
-      participants: source.proposal.count, budget: [{ category: "Estimated costs", amount: source.proposal.budget }], status: "Draft" });
+      participants: source.proposal.count, nomineeAssessmentIds: source.proposal.nomineeAssessmentIds?.slice(),
+      budget: [{ category: "Estimated costs", amount: source.proposal.budget }], status: "Draft" });
     setError(""); setRemoving(false); dialog.current?.showModal();
   }
   function change<K extends keyof ProjectProfile>(key: K, value: ProjectProfile[K]) {
@@ -118,7 +119,8 @@ export function ProjectProfiles({ profiles, onChange, plans, proposals, training
       <div className="profile-source-items">{sources.map(source => <article className="profile-source-item" key={source.key}>
         <div className="profile-source-copy"><small>Annual plan · {source.plan.year}</small><h4>{source.intervention.title}</h4>
           <p>{source.proposal.title}</p><div><span>{source.proposal.count} participants</span><span>{source.proposal.provider || "Provider to confirm"}</span>
-            <strong>{peso(source.proposal.budget)}</strong></div></div>
+            <strong>{peso(source.proposal.budget)}</strong></div>
+          {source.proposal.nomineeAssessmentIds?.length ? <p className="profile-nominee-note">{source.proposal.nomineeAssessmentIds.length} TNA nominee{source.proposal.nomineeAssessmentIds.length === 1 ? "" : "s"} will carry into attendance.</p> : null}</div>
         <button className="secondary" onClick={() => choose(source.key)}>Prepare profile <span aria-hidden="true">→</span></button>
       </article>)}</div>
     </section>}

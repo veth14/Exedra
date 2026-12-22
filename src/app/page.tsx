@@ -13,7 +13,7 @@ import { Operations } from "../components/operations";
 import { EmployeePortal } from "../components/employee-portal";
 import { WorkspaceGate, StaffManager, type EmployeeSession, type WorkspaceSession } from "../components/workspace-gate";
 import { useWorkspaceSave } from "../components/use-workspace-save";
-import { downloadFile, storeFile, newRecordId, implementationChecklist, type ProjectProfile, type WorkspaceData } from "../lib/workspace";
+import { downloadFile, storeFile, newRecordId, implementationChecklist, seminarForTraining, type ProjectProfile, type WorkspaceData } from "../lib/workspace";
 import { planStatus, type CriticalActivity } from "../lib/annual-plan";
 import type { Training } from "../lib/training";
 type IconName = "grid" | "calendar" | "book" | "check" | "file" | "users" | "pin" | "clock" | "arrow" | "plus" | "chevron" | "more" | "close" | "search";
@@ -190,8 +190,9 @@ function Workspace({ session }: { session: WorkspaceSession }) {
     const conflict = venueTimeConflict(data.trainings, profile.venue, date, proposedTime);
     if (conflict) { setError("This venue is already booked for " + conflict.title + " at that time. Choose another time or venue."); return; }
     const training: Training = { id: newRecordId(), profileId: profile.id, title: profile.title, date, venue: profile.venue,
-      time: proposedTime, status: "Approved", participants: profile.participants };
-    update({ trainings: [...data.trainings, training] }); dialog.current?.close(); go("Trainings");
+      time: proposedTime, status: "Approved", participants: profile.participants, nomineeAssessmentIds: profile.nomineeAssessmentIds?.slice() };
+    update({ trainings: [...data.trainings, training], seminars: [...data.seminars, seminarForTraining(training, data.assessments)] });
+    dialog.current?.close(); go("Trainings");
   }
   async function logout() {
     if (await save.flush()) session.logout();

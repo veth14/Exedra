@@ -81,6 +81,16 @@
 .proposal h3 { font-size: 19px; margin: 3px 0; }
 .proposalActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 340px; }
 .facts { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 8px; }
+.nomineeLine { margin-top: 8px !important; color: #254e89 !important; font-size: 12px !important; }
+.nominationPicker { display: grid; gap: 0; margin: 18px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.nominationPicker > div { padding: 12px 14px; background: #f4f7fb; }
+.nominationPicker h3 { margin: 0; color: #20334e; font-size: 14px; }
+.nominationPicker p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.nominationPicker label { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.nominationPicker input { width: 17px; height: 17px; flex: none; accent-color: #174ca8; }
+.nominationPicker label span { display: grid; gap: 3px; }
+.nominationPicker label strong { color: #20334e; font-size: 13px; }
+.nominationPicker label small { color: var(--muted); font-size: 11px; }
 .next { margin-top: 14px; padding: 12px 0; }
 .candidatePanel { border: 1px solid var(--line); border-radius: 10px; background: white; margin-top: 14px; overflow: hidden; }
 .candidateToggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 14px 18px; color: var(--blue); background: #edf3fc; border: 0; }

@@ -18,7 +18,9 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
   const [year, setYear] = useState(String(initialYear));
   const [filter, setFilter] = useState("All");
   const [editing, setEditing] = useState<CalendarProposal | null>(null);
-  const [seed, setSeed] = useState<{ competency: string; title: string; participants: string; count: number; schedule: string } | null>(null);
+  const [seed, setSeed] = useState<{ competency: string; title: string; participants: string; count: number; schedule: string;
+    nominees: { id: number; name: string; position: string; office: string; email?: string }[] } | null>(null);
+  const [nomineeIds, setNomineeIds] = useState<number[]>([]);
   const [showCandidates, setShowCandidates] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -36,7 +38,8 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
   const dialog = useRef<HTMLDialogElement>(null);
   const years = [...new Set([2027, initialYear, ...proposals.map(p => p.year), Number(year)])].sort();
   const items = proposals.filter(p => p.year === Number(year) && (filter === "All" || p.status === filter));
-  const candidates = new Map<string, { competency: string; title: string; participants: string; count: number; schedule: string }>();
+  const candidates = new Map<string, { competency: string; title: string; participants: string; count: number; schedule: string;
+    nominees: { id: number; name: string; position: string; office: string; email?: string }[] }>();
   for (const assessment of assessments.filter(a => a.status === "Reviewed")) {
     for (const competency of assessment.competencies.filter(c => (gap(c) ?? 0) > 0)) {
       const priority = assessment.priorities.find(p => p.competency.toLowerCase() === competency.name.toLowerCase());
@@ -45,17 +48,22 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
       if (existing) {
         existing.count++;
         if (!existing.participants.includes(office)) existing.participants += "; " + office;
+        if (!existing.nominees.some(person => person.id === assessment.id)) existing.nominees.push({ id: assessment.id, name: assessment.name,
+          position: assessment.position, office: assessment.office, email: assessment.email });
       } else candidates.set(competency.name, {
         competency: competency.name, title: priority?.intervention || competency.name,
         participants: office, count: 1, schedule: priority?.timeframe || "",
+        nominees: [{ id: assessment.id, name: assessment.name, position: assessment.position, office: assessment.office, email: assessment.email }],
       });
     }
   }
+  const nominationOptions = seed?.nominees ?? (editing?.sourceCompetency ? candidates.get(editing.sourceCompetency)?.nominees ?? [] : []);
   function open(item?: CalendarProposal, candidate?: typeof seed) {
     setFormVersion(v => v + 1);
     setEditing(item ?? null); setSeed(candidate ?? null); setGroup(item?.group ?? (candidate ? "Other interventions" : planGroups[0]));
     setMode(item?.mode ?? "Face-to-face"); setPriority(item?.priority ?? "Medium");
     setType(item?.type ?? interventionTypes[1]);
+    setNomineeIds(item?.nomineeAssessmentIds?.slice() ?? candidate?.nominees.map(person => person.id) ?? []);
     setStartDate(item?.startDate ?? ""); setEndDate(item?.endDate ?? ""); setDateError("");
     dialog.current?.showModal();
   }
@@ -64,6 +72,7 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
     const data = new FormData(event.currentTarget);
     const text = (key: string) => String(data.get(key) ?? "").trim();
     if (!text("title") || !text("provider") || !text("participants") || !text("schedule") || !text("duration") || !text("objectives") || !text("type")) return;
+    if (seed && nomineeIds.length === 0) { setDateError("Keep at least one employee selected, or cancel and create a general proposal instead."); return; }
     if ((endDate && (!startDate || endDate < startDate || !endDate.startsWith(text("year") + "-"))) || (startDate && !startDate.startsWith(text("year") + "-"))) {
       setDateError("Choose dates in the calendar year, with the end on or after the start."); return;
     }
@@ -72,6 +81,7 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
       type: text("type"), provider: text("provider"), participants: text("participants"), count: Number(text("count")),
       schedule: text("schedule"), duration: text("duration"), objectives: text("objectives"), budget: Number(text("budget")),
       mode, priority, status: "Proposed", sourceCompetency: editing?.sourceCompetency ?? seed?.competency,
+      nomineeAssessmentIds: nomineeIds.length ? nomineeIds : undefined,
       startDate: startDate || undefined, endDate: endDate || undefined,
       facilitator: text("facilitator"), venueZone: text("venueZone"),
     };
@@ -134,7 +144,8 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
       <div className={styles.listHeader}><strong>Calendar proposals</strong><span>{items.length} entries</span></div>
       <div className={styles.proposals}>{items.map(item => <article key={item.id} className={styles.proposal}>
         <div><div className={styles.eyebrow}>{item.priority} priority · {item.mode}</div><h3>{item.title}</h3>
-          <p>{item.objectives}</p><div className={styles.facts}><span>{item.schedule}</span><span>{item.count} participants</span><span>{item.duration}</span><span>{item.provider}</span></div>
+          <p>{item.objectives}</p><div className={styles.facts}><span>{item.schedule}</span><span>{item.count} planned</span><span>{item.duration}</span><span>{item.provider}</span></div>
+          {item.nomineeAssessmentIds?.length ? <p className={styles.nomineeLine}>{item.nomineeAssessmentIds.length} TNA nominee{item.nomineeAssessmentIds.length === 1 ? "" : "s"}: {item.nomineeAssessmentIds.map(id => assessments.find(a => a.id === id)?.name).filter(Boolean).join(", ")}</p> : null}
           {planningConflicts(item, proposals, activities).map(warning => <p className={styles.warning} key={warning}>{warning}</p>)}
         </div>
         <div className={styles.proposalActions}><span className={item.status === "Consolidated" ? styles.green : styles.amber}>{item.status}</span>
@@ -181,6 +192,11 @@ export function PlanningCalendar({ proposals, onChange, onPlans, lockedIds, asse
             <label className="field-label">Number of participants<input name="count" type="number" min="1" defaultValue={editing?.count ?? seed?.count ?? 1} required/></label>
             <label className="field-label">Estimated budget (₱)<input name="budget" type="number" min="0" defaultValue={editing?.budget ?? 0} required/></label>
           </div>
+          {nominationOptions.length > 0 && <section className={styles.nominationPicker} aria-label="TNA nominees">
+            <div><h3>Employees with this recorded gap</h3><p>Review the names before carrying them into the seminar attendance roster.</p></div>
+            {nominationOptions.map(person => <label key={person.id}><input type="checkbox" checked={nomineeIds.includes(person.id)} onChange={event => setNomineeIds(current => event.target.checked
+              ? [...current, person.id] : current.filter(id => id !== person.id))}/><span><strong>{person.name}</strong><small>{person.position} · {person.office}</small></span></label>)}
+          </section>}
           <h3>Schedule checks</h3>
           <p className={styles.facts}>Add dates and shared resources to check for overlaps.</p>
           <div className={styles.formGrid}>

@@ -1,13 +1,15 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
 import type { Training } from "../lib/training";
-import { downloadFile, storeFile, newRecordId, defaultRoomReadiness, implementationChecklist, type ApplicationPlan, type Participant, type ProjectProfile, type Room, type RoomReadiness, type SeminarRecord, type Speaker, type Task, type WorkspaceData } from "../lib/workspace";
+import { downloadFile, storeFile, newRecordId, defaultRoomReadiness, implementationChecklist, seminarForTraining, type ApplicationPlan, type Participant, type ProjectProfile, type Room, type RoomReadiness, type SeminarRecord, type Speaker, type Task, type WorkspaceData } from "../lib/workspace";
 import { Dialog, DialogHeading } from "./ui/dialog";
 import { DatePicker } from "./ui/date-picker";
 import { DropdownMenu } from "./ui/dropdown-menu";
 
-function fresh(id: number): SeminarRecord {
-  return { trainingId: id, tasks: implementationChecklist.map(([phase, title], i) => ({ id: String(i), phase, title, done: false, owner: "", due: "" })), participants: [], report: "" };
+function fresh(id: number, nominees: WorkspaceData["assessments"] = []): SeminarRecord {
+  return { trainingId: id, tasks: implementationChecklist.map(([phase, title], i) => ({ id: String(i), phase, title, done: false, owner: "", due: "" })),
+    participants: nominees.map(person => ({ id: person.id, name: person.name, email: person.email, rsvp: person.email ? "Pending" : undefined,
+      office: person.office, position: person.position, attended: false, pre: "", post: "", evaluation: "", certificate: false })), report: "" };
 }
 function followUpDate(date: string) {
   const [year, month, day] = date.split("-").map(Number);
@@ -80,7 +82,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
   const availableTrainings = data.trainings.filter(t => t.status === "Approved");
   const id = Number(trainingId || availableTrainings[0]?.id || 0);
   const training = data.trainings.find(t => t.id === id);
-  const record = data.seminars.find(r => r.trainingId === id) ?? fresh(id);
+  const record = data.seminars.find(r => r.trainingId === id) ?? (training ? seminarForTraining(training, data.assessments) : fresh(id));
   function saveRecord(next: SeminarRecord) {
     update({ seminars: [...data.seminars.filter(r => r.trainingId !== id), next] });
   }
@@ -197,7 +199,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
       {!availableTrainings.length ? <div className="ops-empty"><div><h3>No approved sessions yet</h3><p>Approved trainings will appear here when there is work to prepare or complete.</p></div>
         <button className="secondary" onClick={() => onNavigate("Trainings")}>Open trainings</button></div> :
         <div className="training-work-list">{availableTrainings.slice().sort((a, b) => a.date.localeCompare(b.date)).map(item => {
-          const itemRecord = data.seminars.find(entry => entry.trainingId === item.id) ?? fresh(item.id);
+          const itemRecord = data.seminars.find(entry => entry.trainingId === item.id) ?? seminarForTraining(item, data.assessments);
           const openTasks = itemRecord.tasks.filter(task => !task.done);
           const phases: Task["phase"][] = ["Preparation", "Delivery", "Closure"];
           const attended = itemRecord.participants.filter(person => person.attended).length;
@@ -351,7 +353,10 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
             <strong>{page === "Attendance" ? record.participants.filter(p => !p.attended).length : page === "Assessments" ? record.participants.filter(p => p.attended && !(p.pre || p.post || p.evaluation)).length : record.participants.filter(p => p.attended).length}</strong></div>
         </div>
         <div className="work-summary participant-tools"><div><strong>{participantStatus}</strong>
-          <p>{page === "Attendance" ? "Mark attendance as each person arrives, or add a participant before the session. Work email links the record to their Exedra learning page; notify them through your usual channel." : page === "Assessments" ? "Enter pre and post results and any participant evaluation." : "Only participants marked as attended can receive a certificate."}</p></div>
+          <p>{page === "Attendance" ? record.participants.some(p => training?.nomineeAssessmentIds?.includes(p.id)) ?
+            "TNA nominees are listed below. Check their work emails, then send the invitation through your usual channel. Mark attendance when they arrive." :
+            "Mark attendance as each person arrives, or add a participant before the session. Work email links the record to their Exedra learning page; notify them through your usual channel." :
+            page === "Assessments" ? "Enter pre and post results and any participant evaluation." : "Only participants marked as attended can receive a certificate."}</p></div>
           {page === "Attendance" && <button className="primary" onClick={() => open("participant")}>Add participant</button>}</div>
         {record.participants.length > 0 && <div className="ops-tools"><label>Search participants<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, office or position"/></label></div>}
         {visibleParticipants.map(p => <article className="participant-card" key={p.id}><div className="participant-main"><div className="participant-initial">{p.name.trim().charAt(0).toUpperCase()}</div><div><h3>{p.name}</h3><p>{p.position} · {p.office}</p></div></div>

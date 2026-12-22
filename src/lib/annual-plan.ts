@@ -16,6 +16,7 @@ export type CalendarProposal = {
   priority: "High" | "Medium" | "Low"; objectives: string; budget: number;
   status: "Proposed" | "Consolidated";
   sourceCompetency?: string;
+  nomineeAssessmentIds?: number[];
   startDate?: string; endDate?: string; facilitator?: string; venueZone?: string;
 };
 export type CriticalActivity = { id: number; title: string; startDate: string; endDate: string };

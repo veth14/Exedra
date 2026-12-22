@@ -8,6 +8,7 @@ export type ProjectProfile = {
   id: number; reference: string; planId: number; interventionId: number; proposalId: number;
   title: string; date: string; venue: string; mode: string; host: string; rationale: string; objectives: string;
   participants: number; budget: { category: string; amount: number }[];
+  nomineeAssessmentIds?: number[];
   speakerIds?: number[];
   status: "Draft" | "Approved"; signedCopy?: StoredFile;
 };
@@ -20,6 +21,15 @@ export const implementationChecklist: [Task["phase"], string][] = [
 ];
 export type Participant = { id: number; name: string; email?: string; rsvp?: "Pending" | "Going" | "Unable"; office: string; position: string; attended: boolean; pre: string; post: string; evaluation: string; certificate: boolean };
 export type SeminarRecord = { trainingId: number; tasks: Task[]; participants: Participant[]; report: string };
+export function seminarForTraining(training: Training, assessments: Assessment[]): SeminarRecord {
+  const nominees = new Map(assessments.filter(person => training.nomineeAssessmentIds?.includes(person.id)).map(person => [person.id, person]));
+  return { trainingId: training.id,
+    tasks: implementationChecklist.map(([phase, title], index) => ({ id: String(index), phase, title, done: false, owner: "", due: "" })),
+    participants: [...nominees.values()].map(person => ({ id: person.id, name: person.name, email: person.email,
+      rsvp: person.email ? "Pending" : undefined, office: person.office, position: person.position,
+      attended: false, pre: "", post: "", evaluation: "", certificate: false })),
+    report: "" };
+}
 export type ApplicationPlan = { id: number; trainingId: number; learner: string; objective: string; activities: string; indicators: string; resources: string; followUp: string; status: "Draft" | "Agreed" | "Followed up"; outcome: string };
 export type Speaker = { id: number; name: string; organization: string; expertise: string; contact: string };
 export type RoomReadiness = { id: string; label: string; ready: boolean };

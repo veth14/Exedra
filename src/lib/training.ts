@@ -7,4 +7,5 @@ export type Training = {
   status: "Approved" | "Pending" | "Draft";
   participants: number;
   profileId?: number;
+  nomineeAssessmentIds?: number[];
 };

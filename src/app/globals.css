@@ -1374,6 +1374,7 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 .profile-source-copy > p { margin: 3px 0 0; color: #536277; font-size: 13px; }
 .profile-source-copy > div { display: flex; flex-wrap: wrap; gap: 5px 18px; margin-top: 10px; color: #536277; font-size: 11px; }
 .profile-source-copy > div strong { color: #173d77; font-size: 12px; }
+.profile-source-copy > .profile-nominee-note { margin-top: 7px; color: #254e89; font-size: 11px; }
 .profile-source-item > button { flex: none; }
 .profile-source-item > button span, .profile-prerequisite button span { margin-left: 9px; }
 .profile-prerequisite {
