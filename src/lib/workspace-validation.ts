@@ -14,6 +14,21 @@ export function validWorkflow(previous: WorkspaceData, next: WorkspaceData) {
   if (next.proposals.some(proposal => !validNominees(proposal.nomineeAssessmentIds)) ||
     next.profiles.some(profile => !validNominees(profile.nomineeAssessmentIds)) ||
     next.trainings.some(training => !validNominees(training.nomineeAssessmentIds))) return false;
+  for (const assessment of next.assessments) {
+    const reviewIds = new Set<number>();
+    if ((assessment.reassessments ?? []).some(review => {
+      const seminar = next.seminars.find(item => item.trainingId === review.trainingId);
+      const attended = seminar?.participants.some(participant => participant.attended && (assessment.email
+        ? participant.email?.trim().toLowerCase() === assessment.email.trim().toLowerCase()
+        : participant.name.trim().toLowerCase() === assessment.name.trim().toLowerCase()));
+      const invalid = !Number.isSafeInteger(review.id) || review.id <= 0 || reviewIds.has(review.id) || !attended ||
+        !assessment.competencies.some(competency => competency.name === review.competency) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(review.date) || !["1", "2", "3", "4", "N/A"].includes(review.rating) ||
+        !review.reviewer.trim() || review.remarks.length > 300;
+      reviewIds.add(review.id);
+      return invalid;
+    })) return false;
+  }
   for (const plan of next.annualPlans) {
     for (let index = 0; index < signatureRoles.length; index++) {
       const role = signatureRoles[index];

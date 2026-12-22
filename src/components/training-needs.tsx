@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { baseCompetencies, blankCompetency, catalog, categories, gap, type Assessment, type Category, type Competency, type Priority, type Rating } from "../lib/assessment";
+import { baseCompetencies, blankCompetency, catalog, categories, gap, type Assessment, type Category, type Competency, type CompetencyReassessment, type Priority, type Rating } from "../lib/assessment";
+import type { Training } from "../lib/training";
+import type { SeminarRecord } from "../lib/workspace";
 import { DatePicker } from "./ui/date-picker";
 import { Dialog, DialogHeading } from "./ui/dialog";
 import { DropdownMenu } from "./ui/dropdown-menu";
@@ -157,8 +159,37 @@ function PriorityForm({ competencies, onSave, onCancel }: { competencies: Compet
 }
 
 type Mode = "new" | "edit" | "rating" | "competency" | "priority";
-export function TrainingNeeds({ assessments, onChange, documents, onDocument, onUpload }: {
+function ReassessmentForm({ options, competencies, onSave, onCancel }: {
+  options: { training: Training; seminar: SeminarRecord }[]; competencies: Competency[];
+  onSave: (item: Omit<CompetencyReassessment, "id" | "reviewer">) => void; onCancel: () => void;
+}) {
+  const [trainingId, setTrainingId] = useState(String(options[0]?.training.id ?? ""));
+  const [competency, setCompetency] = useState("");
+  const [rating, setRating] = useState<Rating>("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  return <form className="dialog-form" onSubmit={event => {
+    event.preventDefault(); const values = new FormData(event.currentTarget);
+    if (!trainingId || !competency || !rating) return;
+    onSave({ trainingId: Number(trainingId), competency, date, rating, remarks: String(values.get("remarks") ?? "").trim() });
+  }}>
+    <DialogHeading icon={<Glyph kind="check"/>} title="Post-training competency review" description="Record the supervisor’s follow-up rating. Seminar test scores stay separate."/>
+    <div className="dialog-body">
+      <DropdownMenu variant="select" label="Attended training" value={trainingId} onChange={setTrainingId}
+        options={options.map(({ training }) => ({ value: String(training.id), label: training.title + " · " + formatDate(training.date) }))}/>
+      <DropdownMenu variant="select" label="Competency reviewed" value={competency} onChange={setCompetency}
+        options={competencies.map(item => ({ value: item.name, label: item.name }))}/>
+      <DatePicker label="Review date" name="reviewDate" value={date} onChange={setDate}/>
+      <RatingSelect label="Supervisor’s current rating" value={rating} onChange={setRating}/>
+      <label className="field-label">Evidence or comments<input name="remarks" maxLength={300} placeholder="What work or observation informed this rating?"/></label>
+      <p className={styles.note}>This creates a dated review record. It does not overwrite the original Training Needs Assessment.</p>
+    </div>
+    <div className="dialog-footer"><button type="button" className="secondary" onClick={onCancel}>Cancel</button><button className="primary" disabled={!trainingId || !competency || !rating}>Save review</button></div>
+  </form>;
+}
+
+export function TrainingNeeds({ assessments, onChange, trainings, seminars, reviewer, documents, onDocument, onUpload }: {
   assessments: Assessment[]; onChange: (a: Assessment[]) => void;
+  trainings: Training[]; seminars: SeminarRecord[]; reviewer: string;
   documents: { id: number; name: string; period: string; status: string }[];
   onDocument: (id: number) => void; onUpload: () => void;
 }) {
@@ -166,13 +197,20 @@ export function TrainingNeeds({ assessments, onChange, documents, onDocument, on
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"competencies" | "priorities">("competencies");
   const [category, setCategory] = useState<"All" | Category>("All");
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<Mode | "reassessment" | null>(null);
   const [ratingIndex, setRatingIndex] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const visible = assessments.filter(a => (a.name + " " + a.office + " " + a.position).toLowerCase().includes(query.trim().toLowerCase()));
   const current = visible.find(a => a.id === selectedId) ?? visible[0];
+  const reassessmentOptions = current?.status === "Reviewed" ? seminars.flatMap(seminar => {
+    const training = trainings.find(item => item.id === seminar.trainingId);
+    const attended = seminar.participants.some(participant => participant.attended && (current.email
+      ? participant.email?.trim().toLowerCase() === current.email.trim().toLowerCase()
+      : participant.name.trim().toLowerCase() === current.name.trim().toLowerCase()));
+    return training && attended ? [{ training, seminar }] : [];
+  }) : [];
   const gaps = current?.competencies.map(gap).filter((g): g is number => g !== null) ?? [];
-  function open(next: Mode, index = 0) { setRatingIndex(index); setMode(next); dialog.current?.showModal(); }
+  function open(next: Mode | "reassessment", index = 0) { setRatingIndex(index); setMode(next); dialog.current?.showModal(); }
   function close() { dialog.current?.close(); setMode(null); }
   function update(next: Assessment) { onChange(assessments.map(a => a.id === next.id ? next : a)); }
   return <div>
@@ -239,6 +277,17 @@ export function TrainingNeeds({ assessments, onChange, documents, onDocument, on
             {!current.competencies.some(c => category === "All" || c.category === category) && <p className={styles.empty}>No competencies in this group yet.</p>}
           </div>
           <p className={styles.note}>Gap uses required proficiency minus supervisor rating, with negative results shown as zero. N/A and incomplete ratings are excluded.</p>
+          <section className={styles.reassessmentHistory} aria-labelledby="reassessment-title">
+            <div className={styles.priorityHeading}><div><h3 id="reassessment-title">Post-training reviews</h3>
+              <p className={styles.note}>Dated supervisor ratings after attended training. Original TNA ratings remain unchanged.</p></div>
+              {reassessmentOptions.length > 0 && <button type="button" className="secondary" onClick={() => open("reassessment")}><Glyph kind="plus"/> Record review</button>}
+            </div>
+            {current.reassessments?.length ? <ul>{current.reassessments.slice().sort((a, b) => b.date.localeCompare(a.date)).map(item => {
+              const title = trainings.find(training => training.id === item.trainingId)?.title ?? "Training session";
+              return <li key={item.id}><span><strong>{item.competency}</strong><small>{title} · {formatDate(item.date)} · Reviewed by {item.reviewer}</small>
+                {item.remarks && <small>{item.remarks}</small>}</span><b>{item.rating === "N/A" ? "N/A" : "Rating " + item.rating}</b></li>;
+            })}</ul> : <p className={styles.empty}>{reassessmentOptions.length ? "No post-training review recorded yet." : "A review can be recorded after this employee is marked attended for a training session."}</p>}
+          </section>
         </div> : <div className={styles.tabContent}>
           <div className={styles.priorityHeading}><h3>Recommended interventions</h3><button type="button" className="secondary" disabled={current.priorities.length >= 4} onClick={() => open("priority")}><Glyph kind="plus"/> Add priority</button></div>
           {current.priorities.map((p, i) => <div className={styles.priority} key={p.id}><span>{i + 1}</span><div><strong>{p.competency}</strong><p>{p.intervention}</p><small>{p.timeframe}</small></div></div>)}
@@ -269,6 +318,9 @@ export function TrainingNeeds({ assessments, onChange, documents, onDocument, on
         onSave={c => { update({ ...current, competencies: [...current.competencies, c] }); setCategory(c.category); close(); }}/>}
       {mode === "priority" && current && <PriorityForm competencies={current.competencies} onCancel={close}
         onSave={p => { update({ ...current, priorities: [...current.priorities, p] }); close(); }}/>}
+      {mode === "reassessment" && current && <ReassessmentForm options={reassessmentOptions} competencies={current.competencies}
+        onCancel={close} onSave={item => { update({ ...current, reassessments: [...(current.reassessments ?? []), { ...item, id: Date.now(), reviewer }] }); close(); }}/>
+      }
     </Dialog>
     </div>
   </div>;

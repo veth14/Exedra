@@ -250,7 +250,7 @@ function Workspace({ session }: { session: WorkspaceSession }) {
           {upcoming.slice(0, 3).map(t => <button className="queue-row" key={t.id} onClick={() => open("detail", t.id)}><span><strong>{t.title}</strong><small>{dateParts(t.date).full} · {t.venue}</small></span><Status status={t.status}/></button>)}
           {!upcoming.length && <p className="work-empty">No upcoming sessions scheduled.</p>}
         </section></div>
-      </> : page === "Training needs" ? <TrainingNeeds assessments={data.assessments} onChange={v => update({ assessments: v })} documents={docs("Training Needs Assessment")} onDocument={id => open("document", id)} onUpload={() => open("upload", 1)}/> :
+      </> : page === "Training needs" ? <TrainingNeeds assessments={data.assessments} onChange={v => update({ assessments: v })} trainings={data.trainings} seminars={data.seminars} reviewer={session.staff.name} documents={docs("Training Needs Assessment")} onDocument={id => open("document", id)} onUpload={() => open("upload", 1)}/> :
       page === "Annual plans" ? <AnnualPlans plans={data.annualPlans} onChange={v => update({ annualPlans: v })} proposals={data.proposals} profiles={data.profiles} initialYear={year}
         onCalendar={y => { setYear(y); setCalendarView("planning"); go("Calendar"); }} documents={docs("Annual Training Interventions Plan")} onDocument={id => open("document", id)} onUpload={() => open("upload", 3)}/> :
       page === "Calendar" ? <>

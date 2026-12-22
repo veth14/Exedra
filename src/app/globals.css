@@ -1231,6 +1231,13 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 .employee-competency-list article > div { min-width: 0; }
 .employee-competency-list small { color: #69768a; font-size: 9px; }
 .employee-competency-list h3 { margin: 3px 0; font-size: 11px; }
+.employee-review-history { margin-top: 18px; }
+.employee-review-history > h3 { margin: 0 0 8px; color: #263852; font-size: 13px; }
+.employee-review-history article { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #e6eaf0; }
+.employee-review-history article > span { display: grid; gap: 3px; }
+.employee-review-history article strong { color: #263852; font-size: 12px; }
+.employee-review-history article small { color: #69768a; font-size: 10px; }
+.employee-review-history article > b { flex: none; color: #173d77; font-size: 11px; }
 .employee-competency-state { flex: none; color: #476657; font-size: 9px; font-weight: 650; }
 .employee-competency-state.needs-learning { color: #80601e; }
 .employee-empty { margin: 0; padding: 12px; border: 1px dashed #d1d9e3; border-radius: 5px; color: #607087; font-size: 11px; line-height: 1.5; }

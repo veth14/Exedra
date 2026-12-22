@@ -13,6 +13,10 @@ export async function GET(request: Request) {
   const assessment = data.assessments
     .filter(item => item.email?.trim().toLowerCase() === email && item.status === "Reviewed")
     .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const reviews = data.assessments.filter(item => item.email?.trim().toLowerCase() === email && item.status === "Reviewed")
+    .flatMap(item => item.reassessments ?? []).map(item => ({ name: item.competency, rating: item.rating, date: item.date,
+      training: data.trainings.find(training => training.id === item.trainingId)?.title ?? "Training session" }))
+    .sort((a, b) => b.date.localeCompare(a.date));
   const trainings = new Map(data.trainings.map(item => [item.id, item]));
   const sessions: EmployeePortalData["sessions"] = [];
   for (const record of data.seminars) {
@@ -28,7 +32,7 @@ export async function GET(request: Request) {
   const profile = assessment ? { name: assessment.name, position: assessment.position, office: assessment.office, grade: assessment.grade } : null;
   const competencies = assessment?.competencies.map(item => ({ name: item.name, category: item.category, target: item.target,
     gap: gap(item), training: item.training })) ?? [];
-  const result: EmployeePortalData = { email, profile, competencies, sessions };
+  const result: EmployeePortalData = { email, profile, competencies, sessions, reviews };
   return Response.json(result, { headers: { "Cache-Control": "no-store", "Vary": "Cookie" } });
 }
 export async function POST(request: Request) {

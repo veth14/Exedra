@@ -46,7 +46,7 @@ This audit compares the current web prototype with `Exedra_Use_Case_Web_Mobile.d
 | WEB-31 | Alert conductor of cheating | Not implemented | There is no cheating detection or alert source. |
 | WEB-32 | Summarize + assess learning | Partial / manual | Session records and printable completion reports summarize staff-entered attendance, results, and tasks. Learning effectiveness remains staff judgment. |
 | WEB-33 | Generate certificates + reports | Implemented | Staff can print an LTO-styled training report and certificate and mark a certificate as issued after printing/signing. |
-| WEB-34 | Update competency gap records | Not implemented | Seminar scores do not automatically alter TNA competencies; no staff-reviewed post-training reassessment flow is linked. |
+| WEB-34 | Update competency gap records | Partial / manual | Staff can record a dated supervisor review against an attended session and competency. The original TNA remains unchanged; no competency gap is automatically recalculated from seminar scores. |
 | WEB-35 | Send follow-up exam | Not implemented | Learning application plans support scheduled three-month follow-up and an outcome, but no follow-up exam or delivery channel exists. |
 | WEB-36 | Push certificate + badge to app | Partial / manual | An employee can open a certificate from the responsive web learning page. There is no native app push or completion badge. |
 | WEB-37 | View descriptive analytics | Partial / manual | Work queues and session summaries show operational counts. There is no dedicated analytics dashboard or validated longitudinal metrics. |
@@ -62,7 +62,7 @@ This audit compares the current web prototype with `Exedra_Use_Case_Web_Mobile.d
 | APP-04 | Anti-cheating check | Not implemented | No tests or anti-cheating features exist. |
 | APP-05 | Receive cheating notice | Not implemented | No cheating detector or notice channel exists. |
 | APP-06 | View competencies + gaps | Implemented | Employees can see their own reviewed TNA competency summary through the employee-only endpoint. |
-| APP-07 | View milestones + seminars attended | Partial / manual | Employees can see linked attendance history and recorded assessment results. There is no milestone model. |
+| APP-07 | View milestones + seminars attended | Partial / manual | Employees can see linked attendance history, recorded test results, and staff-reviewed post-training competency reviews. There is no milestone model. |
 | APP-08 | View employee profile | Partial / manual | The employee page combines account details with a linked reviewed TNA profile. Staff must link the correct work email. |
 | APP-09 | View completion badges | Not implemented | No badge model or award workflow exists. |
 | APP-10 | View digital certificates | Partial / manual | The responsive web page can print an LTO-styled certificate after staff mark it issued. There is no native app or stored certificate file delivery. |
@@ -86,10 +86,10 @@ These labels are retained as client/project open items, not silently treated as 
 
 ## Highest-value remaining prototype work
 
-1. Add an explicit staff-reviewed post-training competency reassessment instead of changing TNA ratings from raw test scores.
-2. Improve TNA/ATIP intake and document generation so staff can reuse entered information, while keeping every extracted field reviewable against the actual LTO forms and competency catalogue.
-3. Provide employee test-taking only after the team settles test content, scoring, retakes, and privacy rules from the PRD.
-4. Build descriptive analytics from verified records and label incomplete data clearly; defer recommendations until the underlying measures and review process are agreed.
+1. Improve TNA/ATIP intake and document generation so staff can reuse entered information, while keeping every extracted field reviewable against the actual LTO forms and competency catalogue.
+2. Provide employee test-taking only after the team settles test content, scoring, retakes, and privacy rules from the PRD.
+3. Build descriptive analytics from verified records and label incomplete data clearly; defer recommendations until the underlying measures and review process are agreed.
+4. Add learning milestones only after L&D defines what counts as a milestone and who records it.
 5. Keep native mobile, email/push, attendance devices, smart-room commands, slideshow control, and cheating detection separate until their integrations and open decisions are resolved.
 
 ## Evidence map
@@ -98,5 +98,5 @@ These labels are retained as client/project open items, not silently treated as 
 - TNA catalogue and gap calculation: `src/lib/assessment.ts` and `src/components/training-needs.tsx`.
 - Proposal/ATIP workflow, funding, and document export: `src/components/planning-calendar.tsx`, `src/components/annual-plans.tsx`, `src/components/project-profiles.tsx`, `src/lib/annual-plan.ts`, and `src/lib/atip-export.ts`.
 - Nomination handoff and session work: `src/lib/workspace.ts`, `src/components/operations.tsx`, and `src/app/page.tsx`.
-- Employee learning, RSVP, certificate, and session report: `src/components/employee-portal.tsx` and `src/components/operations.tsx`.
+- Employee learning, RSVP, certificate, post-training reviews, and session report: `src/components/employee-portal.tsx`, `src/app/api/employee/route.ts`, `src/components/training-needs.tsx`, and `src/components/operations.tsx`.
 - Scope/render/API checks: `scripts/verify-ui.mjs` and `scripts/verify-workspace.mjs`.

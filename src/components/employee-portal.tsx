@@ -87,6 +87,9 @@ export function EmployeePortal({ session }: { session: EmployeeSession }) {
           <div><small>{item.category}</small><h3>{item.name}</h3></div><span className={item.gap && item.gap > 0 ? "employee-competency-state needs-learning" : "employee-competency-state"}>
             {item.gap === null ? "Assessment incomplete" : item.gap > 0 ? "Development recommended" : "At required level"}</span>
         </article>)}</div> : <p className="employee-empty">Reviewed competency information will appear here when your work email is linked to your assessment.</p>}
+        {employee.reviews.length > 0 && <div className="employee-review-history"><h3>Recent supervisor reviews after training</h3>
+          {employee.reviews.map((review, index) => <article key={review.name + review.date + index}><span><strong>{review.name}</strong><small>{review.training} · {longDate(review.date)}</small></span>
+            <b>{review.rating === "N/A" ? "N/A" : "Rating " + review.rating}</b></article>)}</div>}
       </section>
       <footer className="employee-footnote">Only records connected to your Exedra account email are shown. If a training or assessment is missing, contact the L&amp;D office so staff can check the record.</footer>
     </main>

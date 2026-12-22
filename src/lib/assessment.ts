@@ -12,10 +12,11 @@ export type Competency = {
   training: "" | "Yes" | "No"; remarks: string;
 };
 export type Priority = { id: number; competency: string; intervention: string; timeframe: string };
+export type CompetencyReassessment = { id: number; trainingId: number; competency: string; date: string; rating: Rating; reviewer: string; remarks: string };
 export type Assessment = {
   id: number; name: string; email?: string; position: string; grade: string; office: string; supervisor: string;
   date: string; years: string; employment: string; status: "Draft" | "For review" | "Reviewed";
-  competencies: Competency[]; priorities: Priority[];
+  competencies: Competency[]; priorities: Priority[]; reassessments?: CompetencyReassessment[];
 };
 export function blankCompetency(category: Category, name: string): Competency {
   return { category, name, self: "", supervisor: "", target: "", training: "", remarks: "" };

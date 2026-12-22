@@ -92,6 +92,7 @@ try {
   state.data.seminars.push({ trainingId: 3, tasks: [], participants: [
     { id: 3, name: "Pilot Learner", email: "learner@example.test", office: "LTO", position: "Officer", attended: false, pre: "", post: "", evaluation: "", certificate: false },
   ], report: "" });
+  state.data.assessments[0].reassessments = [{ id: 990, trainingId: training.id, competency: "Records Management", date: "2027-01-20", rating: "3", reviewer: "Pilot Admin", remarks: "Applied the filing checklist at work." }];
   state.data.applications.push({ id: 903, trainingId: training.id, learner: "Pilot Learner", objective: "Apply records standards", activities: "Update filing workflow",
     indicators: "Fewer missing records", resources: "Supervisor support", followUp: "2027-04-15", status: "Agreed", outcome: "" });
   state.data.rooms[0].readiness = ["Seating and room layout", "Projector and screen", "Audio and microphones", "Power outlets", "Internet access", "Accessibility and safety"]
@@ -99,6 +100,10 @@ try {
   state.data.rooms[0].checked = true;
   state.data.rooms[0].checkedAt = "2027-01-10T09:00:00.000Z";
   state.data.rooms[0].checkedBy = "Pilot Admin";
+  await save();
+  state.data.assessments[0].reassessments[0].trainingId = 3;
+  await save(400);
+  state.data.assessments[0].reassessments[0].trainingId = training.id;
   await save();
 
   const employeeLogin = await request("/api/session", "POST", { action: "login", email: "learner@example.test", password: "test-password-1234" });
@@ -113,6 +118,7 @@ try {
   assert.equal(employeeData.sessions.find(session => session.id === training.id).certificate, true);
   assert.equal(employeeData.profile.name, "Maria Santos");
   assert.equal(employeeData.competencies.length, state.data.assessments[0].competencies.length);
+  assert.deepEqual(employeeData.reviews, [{ name: "Records Management", rating: "3", date: "2027-01-20", training: training.title }]);
   assert.equal(JSON.stringify(employeeData).includes("Other Learner"), false, "Employee response exposed another participant");
   const rsvp = await request("/api/employee", "POST", { trainingId: 3, response: "Going" }, employeeCookie);
   assert.equal(rsvp.status, 200);
@@ -125,7 +131,7 @@ try {
   await save(400);
   assert.equal((await request("/api/session", "POST", { action: "logout" }, hr)).status, 200);
   assert.equal((await request("/api/workspace", "GET", undefined, hr)).status, 401);
-  console.log("Workspace checks passed for sign-in, role permissions, personal employee data isolation, approval and funding gates, session scheduling, seminars, learner plans, and room checks.");
+  console.log("Workspace checks passed for sign-in, role permissions, personal employee data isolation, approval and funding gates, session scheduling, seminar attendance, supervisor reassessment, employee review history, learner plans, and room checks.");
 } finally {
   child.kill();
   await new Promise(resolve => { if (child.exitCode !== null) resolve(); else child.once("exit", resolve); });
