@@ -62,12 +62,15 @@ export function ITDashboard({ session }: { session: ITSession }) {
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Account could not be created."); }
   }
   return <main className="it-shell">
-    <header className="it-header"><div><p className="it-kicker">EXEDRA · IT OPERATIONS</p><h1>IT control room</h1>
-      <p>System status, staff accounts and recorded activity.</p></div>
+    <header className="it-header"><div><p className="it-kicker">EXEDRA / OPERATIONS</p><h1>Technology services</h1>
+      <p>System checks, staff access and recorded changes.</p></div>
       <div className="it-account"><span><b>{session.staff.name}</b><small>IT access</small></span><button className="secondary" onClick={session.logout}>Sign out</button></div>
     </header>
-    <nav className="it-nav" aria-label="IT controls">{(["Health", "Accounts", "Audit log"] as const).map(item => <button key={item} aria-current={section === item ? "page" : undefined}
-      className={section === item ? "active" : ""} onClick={() => { setSection(item); setError(""); setNotice(""); if (item !== "Health" && !adminData) void loadAdminData(); }}>{item}{item === "Audit log" && adminData && <small>{adminData.audit.length}</small>}</button>)}</nav>
+    <div className="it-workspace"><nav className="it-nav" aria-label="IT controls"><p>CONTROL AREAS</p>{(["Health", "Accounts", "Audit log"] as const).map((item, index) => <button key={item} aria-current={section === item ? "page" : undefined}
+      className={section === item ? "active" : ""} onClick={() => { setSection(item); setError(""); setNotice(""); if (item !== "Health" && !adminData) void loadAdminData(); }}>
+        <i>0{index + 1}</i><span>{item}<small>{item === "Health" ? "Live checks" : item === "Accounts" ? "Staff access" : "Recorded changes"}</small></span>
+        {item === "Audit log" && adminData && <em>{adminData.audit.length}</em>}</button>)}</nav>
+    <div className="it-main">
     {error && <p className="it-error" role="alert">{error}</p>}{notice && <p className="it-notice" role="status">{notice}</p>}
     {section === "Health" && <>
       <section className={"it-status " + (health.status === "Healthy" ? "is-healthy" : "is-attention")} aria-live="polite">
@@ -99,6 +102,7 @@ export function ITDashboard({ session }: { session: ITSession }) {
         <time dateTime={entry.date}>{new Date(entry.date).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</time>
         <div><strong>{entry.name || "Former account"}</strong><small>{entry.email}</small></div><p>{entry.action}</p>
       </article>)}</div>{adminData.hasMore && <button className="it-load-more secondary" onClick={() => void loadAdminData(true, adminData.audit.at(-1)?.id)}>Load older activity</button>}</> : <p className="it-empty">No activity has been recorded yet.</p>}</section>}
+    </div></div>
     {resetTarget && <div className="it-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setResetTarget(null); }}>
       <form className="it-reset-dialog" onSubmit={resetPassword}><button type="button" className="it-modal-close" aria-label="Close" onClick={() => setResetTarget(null)}>×</button>
         <p className="it-kicker">ACCOUNT SECURITY</p><h2>{resetTarget.id === session.staff.id ? "Change password" : "Reset password"}</h2>

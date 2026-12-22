@@ -96,7 +96,7 @@ try {
   await evaluate("document.querySelector('[name=name]').value='Pilot Admin'; document.querySelector('[name=email]').value='admin@example.test'; document.querySelector('[name=password]').value='test-password-1234'; document.querySelector('form').requestSubmit()");
   await waitText("Today’s work");
   const itAccount = await evaluate("(async()=>{const created=await fetch('/api/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Pilot IT',email:'it@example.test',password:'test-password-1234',role:'IT'})});if(!created.ok)return created.status;await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});const login=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',email:'it@example.test',password:'test-password-1234'})});return login.status})()");
-  assert.equal(itAccount, 200, "Could not sign in as the IT role"); await evaluate("location.reload()"); await waitText("IT control room");
+    assert.equal(itAccount, 200, "Could not sign in as the IT role"); await evaluate("location.reload()"); await waitText("Technology services");
   assert(await evaluate("document.body.innerText.includes('Workspace database')&&!document.body.innerText.includes('Maria Santos')"), "IT dashboard showed the wrong scope or employee records");
   await capture("it-health");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
