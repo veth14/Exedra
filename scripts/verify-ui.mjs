@@ -119,6 +119,9 @@ try {
   await capture("training-work");
   await evaluate("document.querySelectorAll('.training-work-card button.primary')[1].click()");
   await waitText("Session checklist");
+  await evaluate("(()=>{const input=document.querySelector('.session-file-input');const transfer=new DataTransfer();transfer.items.add(new File(['verified session material'],'pilot-slides.pdf',{type:'application/pdf'}));input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await waitText("pilot-slides.pdf");
+  assert(await evaluate("document.body.innerText.includes('Presentation material')"), "Session materials did not retain the file category");
   assert(await evaluate("document.querySelector('.ops-page-title h2')?.innerText==='Implementation plans'&&document.querySelector('.ops-session-picker [role=combobox]')?.innerText.includes('Digital Records Orientation')"), "Session work action did not open the right training checklist");
   await capture("implementation");
   await evaluate("document.querySelector('.ops-session-picker [role=combobox]').click()");

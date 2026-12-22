@@ -1546,6 +1546,21 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 .implementation-stage-nav button[aria-pressed="true"] { border-color: #173d77; color: #173d77; background: #f0f4fa; box-shadow: inset 0 -2px #173d77; }
 .implementation-stage-nav button > span { font-size: 12px; font-weight: 700; }
 .implementation-stage-nav button > small { color: #66758a; font-size: 10px; white-space: nowrap; }
+.session-materials { margin: 16px 18px; padding: 15px; border: 1px solid #dce3ec; border-radius: 7px; background: #fff; }
+.session-materials-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.session-materials-heading h3 { margin: 0; color: #203653; font-size: 15px; }
+.session-materials-heading p,.session-material-empty { margin: 4px 0 0; color: #68768a; font-size: 12px; line-height: 1.5; }
+.session-materials-heading > span { flex: none; padding: 4px 8px; border-radius: 12px; color: #425b7c; background: #eff3f8; font-size: 10px; font-weight: 700; }
+.session-material-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.session-material-actions button { min-height: 34px; padding: 7px 10px; font-size: 11px; }
+.session-file-input { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.session-material-list { margin: 11px 0 0; padding: 0; list-style: none; }
+.session-material-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #e7ebf1; }
+.session-material-list li > span { display: grid; min-width: 0; gap: 3px; }
+.session-material-list strong { overflow-wrap: anywhere; color: #203653; font-size: 12px; }
+.session-material-list small { color: #68768a; font-size: 10px; }
+.session-material-list li > div { display: flex; flex: none; gap: 10px; }
+.session-material-list .text-action { font-size: 11px; }
 .ops-implementation-plans .implementation-phase { grid-column: 1 / -1; margin-bottom: 16px; }
 .implementation-task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 9px; }
 .ops-implementation-plans .task-line { margin: 0; }
@@ -1555,6 +1570,10 @@ dialog.dialog:has(.competency-form) { width: min(660px, calc(100% - 32px)); }
 }
 @media (max-width: 650px) {
   .implementation-stage-nav { grid-template-columns: 1fr; gap: 6px; padding-inline: 14px; }
+  .session-materials { margin: 12px; padding: 12px; }
+  .session-material-list li { align-items: flex-start; flex-direction: column; }
+  .session-material-actions { align-items: stretch; flex-direction: column; }
+  .session-material-actions button { width: 100%; }
   .implementation-stage-nav button { padding-block: 9px; }
   .implementation-task-grid { grid-template-columns: 1fr; }
   .application-queue-tabs { gap: 14px; padding-inline: 14px; }

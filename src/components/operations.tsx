@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Training } from "../lib/training";
 import { downloadFile, storeFile, newRecordId, defaultRoomReadiness, implementationChecklist, seminarForTraining, type ApplicationPlan, type Participant, type ProjectProfile, type Room, type RoomReadiness, type SeminarRecord, type Speaker, type Task, type WorkspaceData } from "../lib/workspace";
 import { Dialog, DialogHeading } from "./ui/dialog";
@@ -75,6 +75,9 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
   const [applicationStatus, setApplicationStatus] = useState<ApplicationPlan["status"]>("Draft");
   const [applicationFilter, setApplicationFilter] = useState("All plans");
   const [roomChecks, setRoomChecks] = useState<RoomReadiness[]>([]);
+  const [materialUpload, setMaterialUpload] = useState<"Presentation material" | "Speaker confirmation" | null>(null);
+  const presentationInput = useRef<HTMLInputElement>(null);
+  const confirmationInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [roomFilter, setRoomFilter] = useState("All rooms");
   const [error, setError] = useState("");
@@ -85,6 +88,19 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
   const record = data.seminars.find(r => r.trainingId === id) ?? (training ? seminarForTraining(training, data.assessments) : fresh(id));
   function saveRecord(next: SeminarRecord) {
     update({ seminars: [...data.seminars.filter(r => r.trainingId !== id), next] });
+  }
+  async function addMaterial(event: ChangeEvent<HTMLInputElement>, category: "Presentation material" | "Speaker confirmation") {
+    const input = event.currentTarget;
+    const file = input.files?.[0]; input.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setError("Session files must be up to 5 MB each."); return; }
+    if ((record.materials?.length ?? 0) >= 20) { setError("This session already has 20 attached files. Remove an old copy before adding another."); return; }
+    setMaterialUpload(category); setError("");
+    try {
+      const stored = await storeFile(file);
+      saveRecord({ ...record, materials: [...(record.materials ?? []), { id: newRecordId(), category, file: stored }] });
+    } catch { setError("The session file could not be saved."); }
+    finally { setMaterialUpload(null); }
   }
   function open(kind: NonNullable<typeof editing>, itemId?: number) {
     setEditing(kind); setEditId(itemId ?? null);
@@ -276,6 +292,25 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
           <div className="implementation-metrics"><span><b>{record.tasks.length - completeTasks}</b> tasks remaining</span>
             <span><b>{record.tasks.filter(t => !t.done && t.due && t.due < today).length}</b> past due</span></div>
         </div>
+        <section className="session-materials work-group" aria-labelledby="session-materials-title">
+          <div className="session-materials-heading"><div><h3 id="session-materials-title">Session materials</h3>
+            <p>Keep presentation files and speaker confirmations with this training record.</p></div>
+            <span>{record.materials?.length ?? 0} files</span></div>
+          <div className="session-material-actions">
+            <button className="secondary" disabled={materialUpload !== null} onClick={() => presentationInput.current?.click()}>
+              {materialUpload === "Presentation material" ? "Adding file…" : "Add presentation material"}</button>
+            <input ref={presentationInput} type="file" className="session-file-input" accept=".pdf,.ppt,.pptx,.doc,.docx" onChange={event => void addMaterial(event, "Presentation material")}/>
+            <button className="secondary" disabled={materialUpload !== null} onClick={() => confirmationInput.current?.click()}>
+              {materialUpload === "Speaker confirmation" ? "Adding file…" : "Add speaker confirmation"}</button>
+            <input ref={confirmationInput} type="file" className="session-file-input" accept=".pdf,.doc,.docx" onChange={event => void addMaterial(event, "Speaker confirmation")}/>
+          </div>
+          {record.materials?.length ? <ul className="session-material-list">{record.materials.map(material => <li key={material.id}>
+            <span><strong>{material.file.name}</strong><small>{material.category} · {Math.max(1, Math.ceil(atob(material.file.content).length / 1024))} KB</small></span>
+            <div><button className="text-action" onClick={() => downloadFile(material.file)}>Download</button>
+              <button className="text-action" onClick={() => { if (window.confirm("Remove " + material.file.name + " from this session?"))
+                saveRecord({ ...record, materials: record.materials?.filter(item => item.id !== material.id) }); }}>Remove</button></div>
+          </li>)}</ul> : <p className="session-material-empty">No session files yet. Add the approved slides or a speaker’s confirmation letter when available.</p>}
+        </section>
         <div className="work-summary implementation-tools"><div><strong>Session checklist</strong>
           <p>Assign an owner and due date to each item. Attach a file as a record of the work.</p></div>
           <button className="secondary" onClick={() => open("task")}>Add task</button></div>

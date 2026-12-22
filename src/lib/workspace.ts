@@ -20,7 +20,8 @@ export const implementationChecklist: [Task["phase"], string][] = [
   ["Closure", "Verify certificates and follow-up plans"],
 ];
 export type Participant = { id: number; name: string; email?: string; rsvp?: "Pending" | "Going" | "Unable"; office: string; position: string; attended: boolean; pre: string; post: string; evaluation: string; certificate: boolean };
-export type SeminarRecord = { trainingId: number; tasks: Task[]; participants: Participant[]; report: string };
+export type SessionMaterial = { id: number; category: "Presentation material" | "Speaker confirmation"; file: StoredFile };
+export type SeminarRecord = { trainingId: number; tasks: Task[]; participants: Participant[]; report: string; materials?: SessionMaterial[] };
 export function seminarForTraining(training: Training, assessments: Assessment[]): SeminarRecord {
   const nominees = new Map(assessments.filter(person => training.nomineeAssessmentIds?.includes(person.id)).map(person => [person.id, person]));
   return { trainingId: training.id,

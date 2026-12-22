@@ -16,11 +16,13 @@ Exedra should reduce the work L&D staff have to repeat, chase, and reconcile. St
 | Status | Task | What it should make easier |
 | --- | --- | --- |
 | Done | Map the capstone flow and current prototype | Show what exists, what is partial, and what depends on mobile, email, or physical equipment. |
+| Done | Trace the prototype against the numbered web/mobile use cases | Record what is implemented, manual-only, absent, and explicitly pending, with code evidence in [CAPSTONE_REQUIREMENTS_AUDIT.md](CAPSTONE_REQUIREMENTS_AUDIT.md). |
 | Done | Keep one selected training session while staff move between operations pages | Prevent staff from repeatedly selecting a session or entering records under the wrong training. |
 | Done | Make a session’s outstanding work visible in one place | Show per-session preparation, delivery, closeout, attendance, and follow-up counts with a direct next-step action. |
 | Done | Add a participant-facing, mobile-friendly learning page with its own safe account and data access | Let employees see their own learning record, competencies, and certificates without exposing L&D records. This is a responsive web page, not the native mobile application in the PRD. |
 | Done | Connect participant records, RSVP, participant counts, and attendance | Staff can link a participant by work email, employees can respond in Exedra, and staff can see responses alongside attendance. Staff still notify people through existing channels; email, push, and check-in hardware need a real service/device before they can be live. |
 | In progress | Carry reviewed TNA nominations into the calendar, project profile, and seminar roster | Let staff review named employees linked to a competency gap, select nominees, and carry that roster into attendance without retyping it. |
+| Done | Give each session one shared place for materials and speaker confirmation records | Keep presentation files and speaker confirmation letters with the selected training record so staff can find and download them alongside its checklist. |
 | Planned | Improve assessments, learning milestones, and certificate access | Carry results forward into learning records and make completed training easy to prove. |
 | Planned | Improve TNA/ATIP intake, document generation, and training feasibility checks | Reduce retyping and help staff find gaps, allocations, and missing information. File reading must be reviewed against the actual LTO forms and competency catalogue. |
 | Planned | Connect speakers, materials, venue readiness, and seminar preparation | Keep session details together and remove avoidable coordination. |

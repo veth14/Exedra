@@ -90,6 +90,12 @@ export function validWorkflow(previous: WorkspaceData, next: WorkspaceData) {
     if (seminar.participants.some(p => !p.id || participantIds.has(p.id) || !p.name.trim() ||
       (p.certificate && !p.attended))) return false;
     for (const participant of seminar.participants) participantIds.add(participant.id);
+    const materials = seminar.materials ?? [];
+    const materialIds = new Set<number>();
+    if (materials.length > 20 || materials.some(material => !Number.isSafeInteger(material.id) || material.id <= 0 || materialIds.has(material.id) ||
+      !["Presentation material", "Speaker confirmation"].includes(material.category) || !material.file.name.trim() || !material.file.content ||
+      material.file.content.length > 7_000_000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(material.file.content))) return false;
+    for (const material of materials) materialIds.add(material.id);
   }
   const applicationIds = new Set<number>();
   if (next.applications.some(a => !next.trainings.some(t => t.id === a.trainingId && t.status === "Approved") ||
