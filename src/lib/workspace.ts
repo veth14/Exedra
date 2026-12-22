@@ -43,7 +43,7 @@ export type WorkspaceData = {
   activities: CriticalActivity[]; documents: PlanningDocument[]; profiles: ProjectProfile[];
   seminars: SeminarRecord[]; applications: ApplicationPlan[]; speakers: Speaker[]; rooms: Room[];
 };
-export type StaffRole = "Admin" | "L&D" | "HR" | "Employee";
+export type StaffRole = "Admin" | "L&D" | "HR" | "Employee" | "IT";
 export type Staff = { id: number; name: string; email: string; role: StaffRole };
 export function newRecordId() {
   const random = new Uint32Array(1);

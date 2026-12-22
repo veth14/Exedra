@@ -8,9 +8,12 @@ import { DropdownMenu } from "./ui/dropdown-menu";
 
 export type WorkspaceSession = { staff: Staff & { role: "Admin" | "L&D" | "HR" }; data: WorkspaceData; version: number; logout: () => void };
 export type EmployeeSession = { staff: Staff & { role: "Employee" }; employee: EmployeePortalData; logout: () => void };
-export type AppSession = WorkspaceSession | EmployeeSession;
+export type SystemCheck = { id: string; label: string; status: "Healthy" | "Needs attention"; detail: string };
+export type HealthSnapshot = { status: "Healthy" | "Needs attention"; checkedAt: string; version: number; records: { trainings: number; assessments: number; sessions: number; files: number }; checks: SystemCheck[]; limits: string[] };
+export type ITSession = { staff: Staff & { role: "IT" }; health: HealthSnapshot; logout: () => void };
+export type AppSession = WorkspaceSession | EmployeeSession | ITSession;
 export function WorkspaceGate({ children }: { children: (session: AppSession) => ReactNode }) {
-  const [session, setSession] = useState<Omit<WorkspaceSession, "logout"> | Omit<EmployeeSession, "logout"> | null>(null);
+  const [session, setSession] = useState<Omit<WorkspaceSession, "logout"> | Omit<EmployeeSession, "logout"> | Omit<ITSession, "logout"> | null>(null);
   const [mode, setMode] = useState<"loading" | "setup" | "login">("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,6 +27,12 @@ export function WorkspaceGate({ children }: { children: (session: AppSession) =>
           const employee = await fetch("/api/employee", { cache: "no-store" });
           if (!employee.ok) throw new Error();
           setSession({ staff: result.staff, employee: await employee.json() });
+          return;
+        }
+        if (result.staff.role === "IT") {
+          const health = await fetch("/api/health", { cache: "no-store" });
+          if (!health.ok) throw new Error();
+          setSession({ staff: result.staff, health: await health.json() });
           return;
         }
         const workspace = await fetch("/api/workspace", { cache: "no-store" });
@@ -60,7 +69,7 @@ export function WorkspaceGate({ children }: { children: (session: AppSession) =>
       <small className="auth-brand-foot">STAFF WORKSPACE · PHILIPPINES</small>
     </aside>
     <section className="auth-card" aria-labelledby="auth-title">
-      <p className="auth-kicker">{mode === "setup" ? "FIRST-TIME SETUP" : "L&D STAFF ACCESS"}</p>
+      <p className="auth-kicker">{mode === "setup" ? "FIRST-TIME SETUP" : "STAFF & IT ACCESS"}</p>
       <h1 id="auth-title">{mode === "setup" ? "Set up Exedra" : "Welcome back"}</h1>
       <p className="auth-description">{mode === "setup" ? "Create the first administrator account for this workspace." : "Sign in with your work account to continue."}</p>
       {mode === "loading" ? <p role="status">Opening workspace…</p> : <form onSubmit={submit}>
@@ -110,7 +119,7 @@ export function StaffManager() {
         <label className="field-label">Work email<input name="email" type="email" required/></label>
         <label className="field-label">Temporary password<input name="password" type="password" minLength={12} required autoComplete="new-password"/></label>
         <DropdownMenu variant="select" label="Role" name="role" value={role} onChange={setRole}
-          options={["L&D", "HR", "Admin", "Employee"].map(v => ({ value: v, label: v === "Employee" ? "Employee / learner" : v }))}/>
+          options={["L&D", "HR", "Admin", "IT", "Employee"].map(v => ({ value: v, label: v === "Employee" ? "Employee / learner" : v }))}/>
         <button className="primary" disabled={busy}>Create account</button>
         {error && <p role="alert" className="form-error">{error}</p>}
       </form></div>

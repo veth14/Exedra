@@ -30,7 +30,7 @@ function audit(id: number, action: string) {
 export function needsSetup() { return !database().prepare("SELECT id FROM staff LIMIT 1").get(); }
 export function addStaff(name: string, email: string, password: string, role: StaffRole, actor?: Staff) {
   if (!name.trim() || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
-    password.length < 12 || password.length > 128 || !["Admin", "L&D", "HR", "Employee"].includes(role)) throw new Error("Enter a name, valid email and password of 12 to 128 characters.");
+    password.length < 12 || password.length > 128 || !["Admin", "L&D", "HR", "Employee", "IT"].includes(role)) throw new Error("Enter a name, valid email and password of 12 to 128 characters.");
   const db = database();
   const salt = randomBytes(16).toString("hex");
   const hash = passwordHash(password, salt);
@@ -85,6 +85,7 @@ const allowed: Record<StaffRole, (keyof WorkspaceData)[]> = {
   "L&D": ["trainings","annualPlans","proposals","activities","documents","profiles","seminars","speakers","rooms"],
   HR: ["assessments","applications","seminars","documents"],
   Employee: [],
+  IT: [],
 };
 export function saveWorkspace(staff: Staff, version: number, data: WorkspaceData) {
   const db = database();

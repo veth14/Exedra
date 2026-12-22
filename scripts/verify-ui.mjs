@@ -95,6 +95,16 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await evaluate("document.querySelector('[name=name]').value='Pilot Admin'; document.querySelector('[name=email]').value='admin@example.test'; document.querySelector('[name=password]').value='test-password-1234'; document.querySelector('form').requestSubmit()");
   await waitText("Today’s work");
+  const itAccount = await evaluate("(async()=>{const created=await fetch('/api/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Pilot IT',email:'it@example.test',password:'test-password-1234',role:'IT'})});if(!created.ok)return created.status;await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});const login=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',email:'it@example.test',password:'test-password-1234'})});return login.status})()");
+  assert.equal(itAccount, 200, "Could not sign in as the IT role"); await evaluate("location.reload()"); await waitText("System health");
+  assert(await evaluate("document.body.innerText.includes('Workspace database')&&!document.body.innerText.includes('Maria Santos')"), "IT dashboard showed the wrong scope or employee records");
+  await capture("it-health");
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  const itPhone = await evaluate("({scroll:document.documentElement.scrollWidth,viewport:innerWidth})");
+  assert(itPhone.scroll <= itPhone.viewport, "IT health page overflows on mobile"); await capture("it-health-mobile");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await evaluate("(async()=>{await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',email:'admin@example.test',password:'test-password-1234'})});location.reload()})()");
+  await waitText("Today’s work");
   const employeeCreated = await evaluate("(async()=>{const r=await fetch('/api/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Pilot Learner',email:'learner@example.test',password:'test-password-1234',role:'Employee'})});return r.status})()");
   assert.equal(employeeCreated, 200, "Could not create an employee account for the UI check");
   await page("Calendar");

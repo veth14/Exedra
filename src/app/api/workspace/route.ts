@@ -4,13 +4,13 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const staff = getStaff(tokenFrom(request));
   if (!staff) return Response.json({ error: "Sign in required." }, { status: 401 });
-  if (staff.role === "Employee") return Response.json({ error: "Employee accounts use the personal learning service." }, { status: 403 });
+  if (staff.role === "Employee" || staff.role === "IT") return Response.json({ error: "This account does not have access to staff workspace records." }, { status: 403 });
   return Response.json(readWorkspace(), { headers: { "Cache-Control": "no-store" } });
 }
 export async function PUT(request: Request) {
   const staff = getStaff(tokenFrom(request));
   if (!staff || !sameOrigin(request)) return Response.json({ error: "Request not allowed." }, { status: 403 });
-  if (staff.role === "Employee") return Response.json({ error: "Employee accounts cannot change staff workspace records." }, { status: 403 });
+  if (staff.role === "Employee" || staff.role === "IT") return Response.json({ error: "This account cannot change staff workspace records." }, { status: 403 });
   if (Number(request.headers.get("content-length") || 0) > 50 * 1024 * 1024) return Response.json({ error: "Workspace is too large." }, { status: 413 });
   try {
     const body = await request.json();

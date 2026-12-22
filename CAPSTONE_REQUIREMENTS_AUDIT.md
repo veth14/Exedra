@@ -92,9 +92,17 @@ These labels are retained as client/project open items, not silently treated as 
 4. Add learning milestones only after L&D defines what counts as a milestone and who records it.
 5. Keep native mobile, email/push, attendance devices, smart-room commands, slideshow control, and cheating detection separate until their integrations and open decisions are resolved.
 
+## IT operations boundary
+
+- An Admin can create an IT account. IT can sign in to a separate read-only health page and call `/api/health`.
+- Health checks report application-process uptime and memory, saved workspace readability, workflow consistency, and aggregate record counts. The response does not include employee names or assessment details.
+- IT accounts cannot read or update `/api/workspace`. Other staff roles cannot call the IT health endpoint.
+- Hosting, network, database disk capacity, backup completion, email delivery, and room-device status need actual infrastructure integrations; the prototype does not claim to monitor them.
+
 ## Evidence map
 
 - Roles, page access, and personal data separation: `src/components/workspace-gate.tsx`, `src/app/api/workspace/route.ts`, `src/app/api/employee/route.ts`, and `src/lib/workspace-db.ts`.
+- IT health checks and restricted system view: `src/app/api/health/route.ts` and `src/components/it-dashboard.tsx`.
 - TNA catalogue and gap calculation: `src/lib/assessment.ts` and `src/components/training-needs.tsx`.
 - Proposal/ATIP workflow, funding, and document export: `src/components/planning-calendar.tsx`, `src/components/annual-plans.tsx`, `src/components/project-profiles.tsx`, `src/lib/annual-plan.ts`, and `src/lib/atip-export.ts`.
 - Nomination handoff and session work: `src/lib/workspace.ts`, `src/components/operations.tsx`, and `src/app/page.tsx`.
