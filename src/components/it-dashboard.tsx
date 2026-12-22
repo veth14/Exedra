@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useState, type FormEvent } from "react";
-import type { Staff } from "../lib/workspace";
+import type { Staff, StaffRole } from "../lib/workspace";
 import type { ITSession, HealthSnapshot } from "./workspace-gate";
 import { DropdownMenu } from "./ui/dropdown-menu";
 
@@ -16,6 +16,9 @@ export function ITDashboard({ session }: { session: ITSession }) {
   const [resetTarget, setResetTarget] = useState<Staff | null>(null);
   const [creating, setCreating] = useState(false);
   const [newRole, setNewRole] = useState("L&D");
+  const [accountQuery, setAccountQuery] = useState("");
+  const [accountRole, setAccountRole] = useState("All roles");
+  const [auditQuery, setAuditQuery] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const loadAdminData = useCallback(async (append = false, before?: number) => {
@@ -61,6 +64,22 @@ export function ITDashboard({ session }: { session: ITSession }) {
       setCreating(false); setNotice(`Account created for ${result.staff.name}.`); await loadAdminData();
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Account could not be created."); }
   }
+  const accountRoles: StaffRole[] = ["Admin", "IT", "L&D", "HR", "Employee"];
+  const filteredAccounts = (adminData?.staff ?? []).filter(account =>
+    (accountRole === "All roles" || account.role === accountRole) &&
+    `${account.name} ${account.email} ${account.role}`.toLowerCase().includes(accountQuery.trim().toLowerCase()));
+  const filteredAudit = (adminData?.audit ?? []).filter(entry =>
+    `${entry.name} ${entry.email} ${entry.action} ${entry.date}`.toLowerCase().includes(auditQuery.trim().toLowerCase()));
+  function downloadAudit() {
+    if (!adminData?.audit.length) return;
+    const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
+    const csv = [["Date", "Staff member", "Work email", "Action"], ...adminData.audit.map(entry => [entry.date, entry.name || "Former account", entry.email, entry.action])]
+      .map(row => row.map(quote).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = `exedra-activity-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click(); URL.revokeObjectURL(url);
+  }
   return <main className="it-shell">
     <header className="it-header"><div><p className="it-kicker">EXEDRA / OPERATIONS</p><h1>Technology services</h1>
       <p>System checks, staff access and recorded changes.</p></div>
@@ -89,19 +108,29 @@ export function ITDashboard({ session }: { session: ITSession }) {
       </section>
       <aside className="it-limits"><h2>Connected monitoring</h2><p>Hosting, network, backup jobs, email delivery and room devices need their service connections before Exedra can report their status.</p></aside>
     </>}
-    {section === "Accounts" && <section className="it-checks"><div className="it-section-heading"><div><h2>Staff accounts</h2><p>Account names, work emails and roles from Exedra’s account database.</p></div>
-      <span className="it-account-actions"><small>{adminData?.staff.length ?? "…"} accounts</small><button className="primary" onClick={() => { setNewRole("L&D"); setCreating(true); }}>Add account</button></span></div>
-      {!adminData ? <p className="it-empty">Loading accounts…</p> : adminData.staff.map(account => <article className="it-account-row" key={account.id}>
-        <span className="it-account-avatar">{account.name.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase()}</span>
-        <div><h3>{account.name}</h3><p>{account.email}</p></div><b className="it-role">{account.role}</b>
-        <button className="secondary" onClick={() => { setResetTarget(account); setError(""); }}>{account.id === session.staff.id ? "Change password" : "Reset password"}</button>
-      </article>)}</section>}
-    {section === "Audit log" && <section className="it-checks"><div className="it-section-heading"><div><h2>Audit log</h2><p>Sign-ins, account changes and saved workspace updates. Newest activity first.</p></div>
-        <button className="secondary" onClick={() => void loadAdminData()}>Refresh log</button></div>
-      {!adminData ? <p className="it-empty">Loading activity…</p> : adminData.audit.length ? <><div className="it-audit-list">{adminData.audit.map(entry => <article key={entry.id}>
+    {section === "Accounts" && <section className="it-directory">
+      <div className="it-directory-head"><div><p className="it-kicker">IDENTITY & ACCESS</p><h2>Staff directory</h2><p>Find a staff account, confirm its access role, or help someone regain access.</p></div>
+        <button className="primary" onClick={() => { setNewRole("L&D"); setCreating(true); }}>＋ <span>Add staff account</span></button></div>
+      <div className="it-role-summary" aria-label="Accounts by role"><div className="it-role-total"><strong>{adminData?.staff.length ?? "—"}</strong><span>accounts in Exedra</span></div>
+        {accountRoles.map((role, index) => <button type="button" className={`it-role-count${accountRole === role ? " selected" : ""}`} aria-pressed={accountRole === role} key={role} onClick={() => setAccountRole(current => current === role ? "All roles" : role)}><i className={`role-mark mark-${index}`} aria-hidden="true"/><span>{role}</span><strong>{adminData?.staff.filter(account => account.role === role).length ?? "—"}</strong></button>)}</div>
+      <div className="it-directory-body"><div className="it-directory-tools"><label className="it-account-search"><span>Find a staff account</span><div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.3 4.3"/></svg><input type="search" value={accountQuery} onChange={event => setAccountQuery(event.target.value)} placeholder="Name or work email"/></div></label>
+        <DropdownMenu variant="select" label="Role" value={accountRole} onChange={setAccountRole} options={[{ value: "All roles", label: "All roles" }, ...accountRoles.map(role => ({ value: role, label: role }))]}/>
+        <p aria-live="polite">{adminData ? `${filteredAccounts.length} of ${adminData.staff.length} accounts` : "Loading accounts…"}</p></div>
+        {!adminData ? <p className="it-empty">Loading staff accounts…</p> : filteredAccounts.length ? <div className="it-directory-table-wrap"><table className="it-directory-table"><thead><tr><th scope="col">Staff member</th><th scope="col">Access role</th><th scope="col">Account security</th></tr></thead><tbody>{filteredAccounts.map(account => <tr key={account.id}>
+          <td><div className="it-person"><span className="it-account-avatar">{account.name.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase()}</span><span><strong>{account.name}{account.id === session.staff.id && <small className="it-you">You</small>}</strong><small>{account.email}</small></span></div></td>
+          <td><span className={`it-role-pill role-${account.role.toLowerCase().replace(/[^a-z]+/g, "-")}`}>{account.role}</span></td>
+          <td><button className="it-security-action" onClick={() => { setResetTarget(account); setError(""); }}><span>{account.id === session.staff.id ? "Change your password" : "Reset password"}</span><span aria-hidden="true">↗</span></button></td>
+        </tr>)}</tbody></table></div> : <div className="it-directory-empty"><span aria-hidden="true">⌕</span><h3>No matching accounts</h3><p>Try a different name, email address, or role.</p><button className="secondary" onClick={() => { setAccountQuery(""); setAccountRole("All roles"); }}>Clear filters</button></div>}</div>
+      <div className="it-directory-foot"><span><i aria-hidden="true"/>Account records come from the Exedra staff directory.</span><span>Passwords are never shown here.</span></div>
+    </section>}
+    {section === "Audit log" && <section className="it-audit-workspace"><div className="it-audit-intro"><div><p className="it-kicker">ACCOUNTABILITY / RECORD</p><h2>Activity history</h2><p>Review who changed Exedra and when. Newest activity appears first.</p></div><button className="secondary" onClick={() => void loadAdminData()}>Refresh activity</button></div>
+      {!adminData ? <p className="it-empty">Loading activity…</p> : adminData.audit.length ? <><div className="it-audit-tools"><label className="it-account-search"><span>Search activity</span><div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.3 4.3"/></svg><input type="search" value={auditQuery} onChange={event => setAuditQuery(event.target.value)} placeholder="Name, email, or action"/></div></label><span className="it-audit-count" aria-live="polite">{filteredAudit.length} of {adminData.audit.length} loaded records</span><button className="secondary" onClick={downloadAudit}>Download loaded records</button></div>
+      <div className="it-audit-list">{filteredAudit.map(entry => <article key={entry.id}>
         <time dateTime={entry.date}>{new Date(entry.date).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</time>
         <div><strong>{entry.name || "Former account"}</strong><small>{entry.email}</small></div><p>{entry.action}</p>
-      </article>)}</div>{adminData.hasMore && <button className="it-load-more secondary" onClick={() => void loadAdminData(true, adminData.audit.at(-1)?.id)}>Load older activity</button>}</> : <p className="it-empty">No activity has been recorded yet.</p>}</section>}
+      </article>)}</div>{filteredAudit.length === 0 && <p className="it-empty">No activity matches that search. Clear the search and try again.</p>}
+      {adminData.hasMore && <button className="it-load-more secondary" onClick={() => void loadAdminData(true, adminData.audit.at(-1)?.id)}>Load older activity</button>}
+      <p className="it-audit-export-note">Downloads include the activity records currently loaded on this page. Load older activity first to include earlier records.</p></> : <p className="it-empty">No activity has been recorded yet.</p>}</section>}
     </div></div>
     {resetTarget && <div className="it-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setResetTarget(null); }}>
       <form className="it-reset-dialog" onSubmit={resetPassword}><button type="button" className="it-modal-close" aria-label="Close" onClick={() => setResetTarget(null)}>×</button>
