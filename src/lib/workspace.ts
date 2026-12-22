@@ -18,7 +18,7 @@ export const implementationChecklist: [Task["phase"], string][] = [
   ["Delivery", "Collect assessments and evaluations"], ["Closure", "Prepare training report"],
   ["Closure", "Verify certificates and follow-up plans"],
 ];
-export type Participant = { id: number; name: string; office: string; position: string; attended: boolean; pre: string; post: string; evaluation: string; certificate: boolean };
+export type Participant = { id: number; name: string; email?: string; rsvp?: "Pending" | "Going" | "Unable"; office: string; position: string; attended: boolean; pre: string; post: string; evaluation: string; certificate: boolean };
 export type SeminarRecord = { trainingId: number; tasks: Task[]; participants: Participant[]; report: string };
 export type ApplicationPlan = { id: number; trainingId: number; learner: string; objective: string; activities: string; indicators: string; resources: string; followUp: string; status: "Draft" | "Agreed" | "Followed up"; outcome: string };
 export type Speaker = { id: number; name: string; organization: string; expertise: string; contact: string };
@@ -32,7 +32,7 @@ export type WorkspaceData = {
   activities: CriticalActivity[]; documents: PlanningDocument[]; profiles: ProjectProfile[];
   seminars: SeminarRecord[]; applications: ApplicationPlan[]; speakers: Speaker[]; rooms: Room[];
 };
-export type StaffRole = "Admin" | "L&D" | "HR";
+export type StaffRole = "Admin" | "L&D" | "HR" | "Employee";
 export type Staff = { id: number; name: string; email: string; role: StaffRole };
 export function newRecordId() {
   const random = new Uint32Array(1);

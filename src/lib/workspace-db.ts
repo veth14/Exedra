@@ -30,7 +30,7 @@ function audit(id: number, action: string) {
 export function needsSetup() { return !database().prepare("SELECT id FROM staff LIMIT 1").get(); }
 export function addStaff(name: string, email: string, password: string, role: StaffRole, actor?: Staff) {
   if (!name.trim() || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
-    password.length < 12 || password.length > 128 || !["Admin", "L&D", "HR"].includes(role)) throw new Error("Enter a name, valid email and password of 12 to 128 characters.");
+    password.length < 12 || password.length > 128 || !["Admin", "L&D", "HR", "Employee"].includes(role)) throw new Error("Enter a name, valid email and password of 12 to 128 characters.");
   const db = database();
   const salt = randomBytes(16).toString("hex");
   const hash = passwordHash(password, salt);
@@ -84,6 +84,7 @@ const allowed: Record<StaffRole, (keyof WorkspaceData)[]> = {
   Admin: ["trainings","assessments","annualPlans","proposals","activities","documents","profiles","seminars","applications","speakers","rooms"],
   "L&D": ["trainings","annualPlans","proposals","activities","documents","profiles","seminars","speakers","rooms"],
   HR: ["assessments","applications","seminars","documents"],
+  Employee: [],
 };
 export function saveWorkspace(staff: Staff, version: number, data: WorkspaceData) {
   const db = database();
@@ -111,6 +112,26 @@ export function saveWorkspace(staff: Staff, version: number, data: WorkspaceData
     db.exec("COMMIT");
     return { version: next };
   } catch { db.exec("ROLLBACK"); return { error: "invalid" }; }
+}
+export function saveEmployeeRsvp(staff: Staff, trainingId: number, response: "Going" | "Unable") {
+  if (staff.role !== "Employee") return { error: "forbidden" } as const;
+  const db = database();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const current = readWorkspace();
+    const training = current.data.trainings.find(item => item.id === trainingId);
+    const record = current.data.seminars.find(item => item.trainingId === trainingId);
+    if (!training || !record) { db.exec("ROLLBACK"); return { error: "not-found" } as const; }
+    const matches = record.participants.filter(person => person.email?.trim().toLowerCase() === staff.email.toLowerCase());
+    if (!matches.length) { db.exec("ROLLBACK"); return { error: "not-found" } as const; }
+    record.participants = record.participants.map(person => person.email?.trim().toLowerCase() === staff.email.toLowerCase()
+      ? { ...person, rsvp: response } : person);
+    const next = current.version + 1;
+    db.prepare("UPDATE workspace SET version=?,data=? WHERE id=1").run(next, JSON.stringify(current.data));
+    audit(staff.id, "Responded to training invitation " + trainingId + ": " + response);
+    db.exec("COMMIT");
+    return { version: next } as const;
+  } catch { db.exec("ROLLBACK"); return { error: "invalid" } as const; }
 }
 export function tokenFrom(request: Request) {
   return request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith("exedra_session="))?.slice(15);

@@ -10,7 +10,8 @@ import { AnnualPlans } from "../components/annual-plans";
 import { PlanningCalendar } from "../components/planning-calendar";
 import { ProjectProfiles, profileFunding } from "../components/project-profiles";
 import { Operations } from "../components/operations";
-import { WorkspaceGate, StaffManager, type WorkspaceSession } from "../components/workspace-gate";
+import { EmployeePortal } from "../components/employee-portal";
+import { WorkspaceGate, StaffManager, type EmployeeSession, type WorkspaceSession } from "../components/workspace-gate";
 import { useWorkspaceSave } from "../components/use-workspace-save";
 import { downloadFile, storeFile, newRecordId, implementationChecklist, type ProjectProfile, type WorkspaceData } from "../lib/workspace";
 import { planStatus, type CriticalActivity } from "../lib/annual-plan";
@@ -136,7 +137,8 @@ const extras = ["Training work", "Implementation plans", "Learning application p
 const hrPages = ["Overview", "Trainings", "Training needs", "Learning application plans", "Attendance", "Assessments", "Certificates & reports"];
 const ldPages = ["Overview", "Trainings", "Calendar", "Training needs", "Annual plans", "Project profiles", ...extras.filter(p => p !== "Learning application plans")];
 const operationPages = ["Training work", "Implementation plans", "Learning application plans", "Speakers", "Attendance", "Assessments", "Certificates & reports", "Room controls"];
-export default function Home() { return <WorkspaceGate>{session => <Workspace session={session}/>}</WorkspaceGate>; }
+export default function Home() { return <WorkspaceGate>{session => session.staff.role === "Employee" ?
+  <EmployeePortal session={session as EmployeeSession}/> : <Workspace session={session as WorkspaceSession}/>}</WorkspaceGate>; }
 function Workspace({ session }: { session: WorkspaceSession }) {
   const [data, setData] = useState(session.data);
   const save = useWorkspaceSave(data, session.version);

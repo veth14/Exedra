@@ -28,7 +28,7 @@ function RatingSelect({ label, value, onChange }: { label: string; value: Rating
     placeholder="Not rated" options={["1", "2", "3", "4", "N/A"].map((v, i) => ({ value: v, label: ["1 · Basic", "2 · Intermediate", "3 · Advanced", "4 · Superior", "N/A · Not applicable"][i] }))}/>;
 }
 function DetailsForm({ initial, onSave, onCancel }: {
-  initial?: Assessment; onSave: (details: Pick<Assessment, "name" | "position" | "grade" | "office" | "supervisor" | "date" | "years" | "employment">, leadership: boolean) => void; onCancel: () => void;
+  initial?: Assessment; onSave: (details: Pick<Assessment, "name" | "email" | "position" | "grade" | "office" | "supervisor" | "date" | "years" | "employment">, leadership: boolean) => void; onCancel: () => void;
 }) {
   const [date, setDate] = useState(initial?.date ?? "");
   const [dateError, setDateError] = useState("");
@@ -40,7 +40,8 @@ function DetailsForm({ initial, onSave, onCancel }: {
     const f = new FormData(e.currentTarget);
     const get = (key: string) => String(f.get(key) ?? "").trim();
     if (!get("name") || !get("position") || !get("office") || !get("supervisor")) return;
-    onSave({ name: get("name"), position: get("position"), grade: get("grade"), office: get("office"), supervisor: get("supervisor"), date, years: get("years"), employment }, leadership);
+    const email = get("email").toLowerCase();
+    onSave({ name: get("name"), email, position: get("position"), grade: get("grade"), office: get("office"), supervisor: get("supervisor"), date, years: get("years"), employment }, leadership);
   }
   return <form className="dialog-form assessment-form" onSubmit={submit}>
     <DialogHeading icon={<Glyph kind="check"/>} title={initial ? "Edit assessment details" : "New assessment"}
@@ -50,6 +51,7 @@ function DetailsForm({ initial, onSave, onCancel }: {
         <h3 id="employee-information">Employee information</h3>
         <div className={styles.formRow}>
           <label className="field-label">Employee name<input name="name" defaultValue={initial?.name} required maxLength={100}/></label>
+          <label className="field-label">Work email<input name="email" type="email" defaultValue={initial?.email} maxLength={254} autoComplete="email"/></label>
           <label className="field-label">Position<input name="position" defaultValue={initial?.position} required maxLength={100}/></label>
           <label className="field-label">Office / division / unit<input name="office" defaultValue={initial?.office} required maxLength={100}/></label>
           <label className="field-label">Immediate supervisor<input name="supervisor" defaultValue={initial?.supervisor} required maxLength={100}/></label>

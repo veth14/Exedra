@@ -47,7 +47,7 @@ function printTrainingReport(training: Training, record: SeminarRecord, profile:
   win.addEventListener("load", () => { win.focus(); win.print(); }, { once: true });
   win.document.close(); return true;
 }
-function printCertificate(name: string, training: Training) {
+export function printCertificate(name: string, training: Training) {
   const win = window.open("", "_blank");
   if (!win) return false;
   win.opener = null;
@@ -113,9 +113,12 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
       update({ rooms: data.rooms.map(r => r.id === room.id ? { ...r, checked: ready, readiness: checks,
         checkedAt: new Date().toISOString(), checkedBy: staffName, issue: ready ? "" : issue } : r) });
     } else if (editing === "participant" && id) {
-      const item: Participant = { id: editId ?? newId, name: str("name"), office: str("office"), position: str("position"),
+      const email = str("email").toLowerCase();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Enter a valid work email or leave it blank."); return; }
+      const previous = record.participants.find(p => p.id === editId);
+      const item: Participant = { id: editId ?? newId, name: str("name"), email, rsvp: email ? previous?.rsvp ?? "Pending" : undefined,
+        office: str("office"), position: str("position"),
         attended: f.get("attended") === "on", pre: str("pre"), post: str("post"), evaluation: str("evaluation"), certificate: false };
-      const previous = record.participants.find(p => p.id === item.id);
       item.certificate = Boolean(previous?.certificate && item.attended);
       saveRecord({ ...record, participants: [...record.participants.filter(p => p.id !== item.id), item] });
     } else if (editing === "application" && id) {
@@ -348,10 +351,11 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
             <strong>{page === "Attendance" ? record.participants.filter(p => !p.attended).length : page === "Assessments" ? record.participants.filter(p => p.attended && !(p.pre || p.post || p.evaluation)).length : record.participants.filter(p => p.attended).length}</strong></div>
         </div>
         <div className="work-summary participant-tools"><div><strong>{participantStatus}</strong>
-          <p>{page === "Attendance" ? "Mark attendance as each person arrives, or add a participant before the session." : page === "Assessments" ? "Enter pre and post results and any participant evaluation." : "Only participants marked as attended can receive a certificate."}</p></div>
+          <p>{page === "Attendance" ? "Mark attendance as each person arrives, or add a participant before the session. Work email links the record to their Exedra learning page; notify them through your usual channel." : page === "Assessments" ? "Enter pre and post results and any participant evaluation." : "Only participants marked as attended can receive a certificate."}</p></div>
           {page === "Attendance" && <button className="primary" onClick={() => open("participant")}>Add participant</button>}</div>
         {record.participants.length > 0 && <div className="ops-tools"><label>Search participants<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, office or position"/></label></div>}
         {visibleParticipants.map(p => <article className="participant-card" key={p.id}><div className="participant-main"><div className="participant-initial">{p.name.trim().charAt(0).toUpperCase()}</div><div><h3>{p.name}</h3><p>{p.position} · {p.office}</p></div></div>
+          {page === "Attendance" && p.email && <span className={"rsvp-state rsvp-" + (p.rsvp ?? "Pending").toLowerCase()}>{p.rsvp === "Going" ? "Going" : p.rsvp === "Unable" ? "Can’t attend" : "Awaiting response"}</span>}
           {page === "Assessments" && <div className="assessment-summary"><span>Pre assessment <strong>{p.pre || "Not recorded"}</strong></span><span>Post assessment <strong>{p.post || "Not recorded"}</strong></span><span>Evaluation <strong>{p.evaluation || "Not recorded"}</strong></span></div>}
           <div className="work-actions">{page === "Attendance" && <label className="check-line"><input type="checkbox" checked={p.attended} onChange={e => saveRecord({ ...record, participants: record.participants.map(x => x.id === p.id ? { ...x, attended: e.target.checked, certificate: e.target.checked && x.certificate } : x) })}/>Attended</label>}
             {page !== "Certificates & reports" ? <button className="secondary" onClick={() => open("participant", p.id)}>Edit</button> :
@@ -388,7 +392,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
             </label>)}
             <label className="field-label">Issue or follow-up note<textarea name="issue" defaultValue={room.issue ?? ""} placeholder="Required if any item is not ready"/></label>
           </div>}
-          {editing === "participant" && <>{field("Full name", "name", participant?.name)}{field("Office", "office", participant?.office)}{field("Position", "position", participant?.position)}
+          {editing === "participant" && <>{field("Full name", "name", participant?.name)}{field("Work email", "email", participant?.email, false, "email")}{field("Office", "office", participant?.office)}{field("Position", "position", participant?.position)}
             <label className="check-line"><input name="attended" type="checkbox" defaultChecked={participant?.attended}/>Attended</label>
             <div className="form-grid">{field("Pre-assessment", "pre", participant?.pre, false)}{field("Post-assessment", "post", participant?.post, false)}</div>
             {field("Evaluation result", "evaluation", participant?.evaluation, false)}</>}

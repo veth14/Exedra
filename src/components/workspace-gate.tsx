@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Staff, WorkspaceData } from "../lib/workspace";
+import type { EmployeePortalData } from "../lib/employee";
 import { Dialog, DialogHeading } from "./ui/dialog";
 import { DropdownMenu } from "./ui/dropdown-menu";
 
-export type WorkspaceSession = { staff: Staff; data: WorkspaceData; version: number; logout: () => void };
-export function WorkspaceGate({ children }: { children: (session: WorkspaceSession) => ReactNode }) {
-  const [session, setSession] = useState<{ staff: Staff; data: WorkspaceData; version: number } | null>(null);
+export type WorkspaceSession = { staff: Staff & { role: "Admin" | "L&D" | "HR" }; data: WorkspaceData; version: number; logout: () => void };
+export type EmployeeSession = { staff: Staff & { role: "Employee" }; employee: EmployeePortalData; logout: () => void };
+export type AppSession = WorkspaceSession | EmployeeSession;
+export function WorkspaceGate({ children }: { children: (session: AppSession) => ReactNode }) {
+  const [session, setSession] = useState<Omit<WorkspaceSession, "logout"> | Omit<EmployeeSession, "logout"> | null>(null);
   const [mode, setMode] = useState<"loading" | "setup" | "login">("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,6 +19,12 @@ export function WorkspaceGate({ children }: { children: (session: WorkspaceSessi
       if (!response.ok) throw new Error();
       const result = await response.json();
       if (result.staff) {
+        if (result.staff.role === "Employee") {
+          const employee = await fetch("/api/employee", { cache: "no-store" });
+          if (!employee.ok) throw new Error();
+          setSession({ staff: result.staff, employee: await employee.json() });
+          return;
+        }
         const workspace = await fetch("/api/workspace", { cache: "no-store" });
         if (!workspace.ok) throw new Error();
         setSession({ staff: result.staff, ...await workspace.json() });
@@ -45,7 +54,7 @@ export function WorkspaceGate({ children }: { children: (session: WorkspaceSessi
   return <main className="auth-screen"><section className="auth-card">
     <p className="home-kicker">Exedra · LTO Learning &amp; Development</p>
     <h1>{mode === "setup" ? "Set up the workspace" : "Staff sign in"}</h1>
-    <p>{mode === "setup" ? "Create the first administrator account for this workspace." : "Use your staff account to open the workspace."}</p>
+    <p>{mode === "setup" ? "Create the first administrator account for this workspace." : "Use your LTO account to open Exedra."}</p>
     {mode === "loading" ? <p role="status">Opening workspace…</p> : <form onSubmit={submit}>
       {mode === "setup" && <label className="field-label">Full name<input name="name" required maxLength={100} autoComplete="name"/></label>}
       <label className="field-label">Work email<input name="email" type="email" required autoComplete="username"/></label>
@@ -82,7 +91,7 @@ export function StaffManager() {
   }
   return <><button className="secondary" onClick={() => { void show(); }}>Staff accounts</button>
     <Dialog dialogRef={dialog} onClose={() => setError("")}><div className="dialog-form">
-      <DialogHeading icon="ID" title="Staff accounts" description="Create accounts for authorized workspace staff."/>
+      <DialogHeading icon="ID" title="Accounts" description="Create accounts for L&D, HR, administrators, and employees."/>
       <div className="dialog-body">
       <ul className="staff-list">{staff.map(s => <li key={s.id}><strong>{s.name}</strong><small>{s.email} · {s.role}</small></li>)}</ul>
       <form className="staff-form" onSubmit={add}>
@@ -91,7 +100,7 @@ export function StaffManager() {
         <label className="field-label">Work email<input name="email" type="email" required/></label>
         <label className="field-label">Temporary password<input name="password" type="password" minLength={12} required autoComplete="new-password"/></label>
         <DropdownMenu variant="select" label="Role" name="role" value={role} onChange={setRole}
-          options={["L&D", "HR", "Admin"].map(v => ({ value: v, label: v }))}/>
+          options={["L&D", "HR", "Admin", "Employee"].map(v => ({ value: v, label: v === "Employee" ? "Employee / learner" : v }))}/>
         <button className="primary" disabled={busy}>Create account</button>
         {error && <p role="alert" className="form-error">{error}</p>}
       </form></div>

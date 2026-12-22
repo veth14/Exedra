@@ -13,7 +13,7 @@ export type Competency = {
 };
 export type Priority = { id: number; competency: string; intervention: string; timeframe: string };
 export type Assessment = {
-  id: number; name: string; position: string; grade: string; office: string; supervisor: string;
+  id: number; name: string; email?: string; position: string; grade: string; office: string; supervisor: string;
   date: string; years: string; employment: string; status: "Draft" | "For review" | "Reviewed";
   competencies: Competency[]; priorities: Priority[];
 };
