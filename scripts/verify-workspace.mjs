@@ -51,6 +51,28 @@ try {
   assert.equal(healthData.checks.find(check => check.id === "workspace-db").status, "Healthy");
   assert.equal(JSON.stringify(healthData).includes("Maria Santos"), false, "Health checks exposed employee records");
   assert.equal((await request("/api/workspace", "GET", undefined, itCookie)).status, 403, "IT account received staff workspace data");
+  const itRecords = await (await request("/api/it", "GET", undefined, itCookie)).json();
+  assert(itRecords.staff.some(account => account.email === "learner@example.test"), "IT account could not see the account inventory");
+  assert.equal((await request("/api/it", "POST", { action: "create-account", name: "Pilot Support", email: "support@example.test", password: "support-password-1234", role: "L&D" }, itCookie)).status, 200,
+    "IT account could not create a staff account");
+  const itAccount = itRecords.staff.find(account => account.email === "it@example.test");
+  assert.equal((await request("/api/it", "POST", { action: "reset-password", staffId: itAccount.id, password: "it-new-password-1234" }, itCookie)).status, 200,
+    "IT user could not change their own password");
+  assert.equal((await request("/api/it", "GET", undefined, itCookie)).status, 200, "Changing own password signed out the active IT session");
+  const accountRecords = await (await request("/api/it", "GET", undefined, itCookie)).json();
+  const supportAccount = accountRecords.staff.find(account => account.email === "support@example.test");
+  const supportLogin = await request("/api/session", "POST", { action: "login", email: "support@example.test", password: "support-password-1234" });
+  const supportCookie = supportLogin.headers.get("set-cookie").split(";")[0];
+  assert.equal((await request("/api/it", "POST", { action: "reset-password", staffId: supportAccount.id, password: "new-test-password-1234" }, itCookie)).status, 200);
+  const revokedSession = await (await request("/api/session", "GET", undefined, supportCookie)).json();
+  assert.equal(revokedSession.staff, null, "Active session remained valid after a password reset");
+  assert.equal((await request("/api/session", "POST", { action: "login", email: "support@example.test", password: "support-password-1234" })).status, 401,
+    "Old password remained valid after reset");
+  assert.equal((await request("/api/session", "POST", { action: "login", email: "support@example.test", password: "new-test-password-1234" })).status, 200,
+    "New password did not work after reset");
+  const refreshedItRecords = await (await request("/api/it", "GET", undefined, itCookie)).json();
+  assert(refreshedItRecords.audit.some(entry => entry.action.includes("Reset password for staff account")), "Password reset was not recorded in the audit log");
+  assert(refreshedItRecords.audit.some(entry => entry.action.includes("Created staff account")), "Account creation was not recorded in the audit log");
   const login = await request("/api/session", "POST", { action: "login", email: "hr@example.test", password: "test-password-1234" });
   assert.equal(login.status, 200);
   const hr = login.headers.get("set-cookie").split(";")[0];

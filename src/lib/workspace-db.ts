@@ -27,6 +27,7 @@ function passwordHash(password: string, salt: string) { return scryptSync(passwo
 function audit(id: number, action: string) {
   database().prepare("INSERT INTO audit (staff_id, action, date) VALUES (?, ?, ?)").run(id, action, new Date().toISOString());
 }
+export function recordAudit(id: number, action: string) { audit(id, action); }
 export function needsSetup() { return !database().prepare("SELECT id FROM staff LIMIT 1").get(); }
 export function addStaff(name: string, email: string, password: string, role: StaffRole, actor?: Staff) {
   if (!name.trim() || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
@@ -36,7 +37,7 @@ export function addStaff(name: string, email: string, password: string, role: St
   const hash = passwordHash(password, salt);
   db.exec("BEGIN IMMEDIATE");
   try {
-    if ((!actor && !needsSetup()) || (actor && actor.role !== "Admin")) throw new Error("Account creation is not allowed.");
+    if ((!actor && !needsSetup()) || (actor && actor.role !== "Admin" && actor.role !== "IT")) throw new Error("Account creation is not allowed.");
     const result = db.prepare("INSERT INTO staff (name,email,role,salt,password) VALUES (?,?,?,?,?)").run(name.trim(), email.toLowerCase(), role, salt, hash);
     const staff: Staff = { id: Number(result.lastInsertRowid), name: name.trim(), email: email.toLowerCase(), role };
     audit(actor?.id ?? staff.id, "Created staff account " + staff.id);
@@ -46,6 +47,30 @@ export function addStaff(name: string, email: string, password: string, role: St
 }
 export function listStaff(): Staff[] {
   return database().prepare("SELECT id,name,email,role FROM staff ORDER BY name").all() as unknown as Staff[];
+}
+export type AuditEntry = { id: number; staffId: number; name: string; email: string; action: string; date: string };
+export function listAudit(limit = 100, before?: number): AuditEntry[] {
+  const bounded = Math.max(1, Math.min(200, limit));
+  const query = "SELECT a.id,a.staff_id AS staffId,s.name,s.email,a.action,a.date FROM audit a LEFT JOIN staff s ON s.id=a.staff_id " +
+    (Number.isSafeInteger(before) && (before ?? 0) > 0 ? "WHERE a.id<? " : "") + "ORDER BY a.id DESC LIMIT ?";
+  return (Number.isSafeInteger(before) && (before ?? 0) > 0 ? database().prepare(query).all(before as number, bounded) : database().prepare(query).all(bounded)) as unknown as AuditEntry[];
+}
+export function resetStaffPassword(actor: Staff, targetId: number, password: string, sessionToken?: string) {
+  if (actor.role !== "Admin" && actor.role !== "IT") throw new Error("Account management is not allowed.");
+  if (targetId === actor.id && !sessionToken) throw new Error("Sign in again before changing this password.");
+  if (!Number.isSafeInteger(targetId) || targetId <= 0 || password.length < 12 || password.length > 128) throw new Error("Use a password between 12 and 128 characters.");
+  const db = database();
+  const staff = db.prepare("SELECT id,name FROM staff WHERE id=?").get(targetId) as { id: number; name: string } | undefined;
+  if (!staff) throw new Error("Account not found.");
+  const salt = randomBytes(16).toString("hex");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE staff SET salt=?,password=? WHERE id=?").run(salt, passwordHash(password, salt), targetId);
+    if (targetId === actor.id && sessionToken) db.prepare("DELETE FROM sessions WHERE staff_id=? AND token<>?").run(targetId, hashToken(sessionToken));
+    else db.prepare("DELETE FROM sessions WHERE staff_id=?").run(targetId);
+    audit(actor.id, "Reset password for staff account " + targetId + " (" + staff.name + ")");
+    db.exec("COMMIT");
+  } catch { db.exec("ROLLBACK"); throw new Error("Password reset could not be completed."); }
 }
 export function login(email: string, password: string): Staff | null {
   const db = database();
@@ -61,7 +86,9 @@ export function login(email: string, password: string): Staff | null {
     return null;
   }
   db.prepare("DELETE FROM attempts WHERE email=?").run(key);
-  return { id: row.id, name: row.name, email: row.email, role: row.role };
+  const staff = { id: row.id, name: row.name, email: row.email, role: row.role };
+  audit(staff.id, "Signed in");
+  return staff;
 }
 export function startSession(staff: Staff) {
   const token = randomBytes(32).toString("hex");

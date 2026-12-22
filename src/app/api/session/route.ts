@@ -1,4 +1,4 @@
-import { addStaff, endSession, getStaff, login, needsSetup, sameOrigin, sessionCookie, startSession, tokenFrom } from "../../../lib/workspace-db";
+import { addStaff, endSession, getStaff, login, needsSetup, recordAudit, sameOrigin, sessionCookie, startSession, tokenFrom } from "../../../lib/workspace-db";
 
 export const runtime = "nodejs";
 export async function GET(request: Request) {
@@ -9,6 +9,8 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     if (body.action === "logout") {
+      const staff = getStaff(tokenFrom(request));
+      if (staff) recordAudit(staff.id, "Signed out");
       endSession(tokenFrom(request));
       return Response.json({ ok: true }, { headers: { "Set-Cookie": sessionCookie("", request, true) } });
     }

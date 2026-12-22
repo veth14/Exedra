@@ -94,15 +94,17 @@ These labels are retained as client/project open items, not silently treated as 
 
 ## IT operations boundary
 
-- An Admin can create an IT account. IT can sign in to a separate read-only health page and call `/api/health`.
-- Health checks report application-process uptime and memory, saved workspace readability, workflow consistency, and aggregate record counts. The response does not include employee names or assessment details.
-- IT accounts cannot read or update `/api/workspace`. Other staff roles cannot call the IT health endpoint.
-- Hosting, network, database disk capacity, backup completion, email delivery, and room-device status need actual infrastructure integrations; the prototype does not claim to monitor them.
+- An Admin can create an IT account. IT has a separate control room for health checks, account inventory, account creation, password resets, and audit history.
+- Password reset creates a new salted password hash, revokes the target account’s active sessions, and records the actor and target in the audit log. Passwords are never returned or logged.
+- The audit log records sign-ins, sign-outs, account creation, password resets, RSVP replies, and saved workspace changes. It is read in pages, newest first.
+- Health checks report application-process uptime and memory, saved workspace readability, workflow consistency, and aggregate record counts. They do not include employee names or assessment details.
+- IT accounts cannot read or update `/api/workspace`. Other staff roles cannot call the IT account or health endpoints.
+- Hosting, network, database disk capacity, backup completion, email delivery, and room-device status need actual infrastructure integrations; Exedra does not claim to monitor them yet.
 
 ## Evidence map
 
 - Roles, page access, and personal data separation: `src/components/workspace-gate.tsx`, `src/app/api/workspace/route.ts`, `src/app/api/employee/route.ts`, and `src/lib/workspace-db.ts`.
-- IT health checks and restricted system view: `src/app/api/health/route.ts` and `src/components/it-dashboard.tsx`.
+- IT health, account controls and audit history: `src/app/api/health/route.ts`, `src/app/api/it/route.ts`, `src/lib/workspace-db.ts`, and `src/components/it-dashboard.tsx`.
 - TNA catalogue and gap calculation: `src/lib/assessment.ts` and `src/components/training-needs.tsx`.
 - Proposal/ATIP workflow, funding, and document export: `src/components/planning-calendar.tsx`, `src/components/annual-plans.tsx`, `src/components/project-profiles.tsx`, `src/lib/annual-plan.ts`, and `src/lib/atip-export.ts`.
 - Nomination handoff and session work: `src/lib/workspace.ts`, `src/components/operations.tsx`, and `src/app/page.tsx`.
