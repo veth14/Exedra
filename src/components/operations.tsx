@@ -203,6 +203,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
           const openTasks = itemRecord.tasks.filter(task => !task.done);
           const phases: Task["phase"][] = ["Preparation", "Delivery", "Closure"];
           const attended = itemRecord.participants.filter(person => person.attended).length;
+          const awaitingReplies = itemRecord.participants.filter(person => person.email && (person.rsvp ?? "Pending") === "Pending").length;
           const nextTask = openTasks[0];
           const nextTaskName = nextTask?.title.toLowerCase() ?? "";
           const nextPage = nextTaskName.includes("assessment") ? "Assessments" : nextTaskName.includes("attendance") ? "Attendance" :
@@ -218,7 +219,7 @@ export function Operations({ page, data, update, staffName, allowed, onNavigate,
                 return <div key={phase}><span>{phase}</span><strong>{done} / {items.length}</strong><i><b style={{ width: (items.length ? done / items.length * 100 : 0) + "%" }}/></i></div>;
               })}
             </div>
-            <footer><span>{itemRecord.participants.length} recorded <i>·</i> {item.participants} planned <i>·</i> {attended} attended <i>·</i> {data.applications.filter(plan => plan.trainingId === item.id).length} learning plans</span>
+            <footer><span>{itemRecord.participants.length} recorded <i>·</i> {item.participants} planned <i>·</i> {attended} attended{awaitingReplies ? <><i> · </i>{awaitingReplies} awaiting reply</> : null} <i>·</i> {data.applications.filter(plan => plan.trainingId === item.id).length} learning plans</span>
               <button className="primary" onClick={() => { onTrainingIdChange(String(item.id)); onNavigate(nextPage); }}>{nextLabel}<span aria-hidden="true">→</span></button></footer>
           </article>;
         })}</div>}

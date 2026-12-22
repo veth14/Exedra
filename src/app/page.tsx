@@ -206,6 +206,9 @@ function Workspace({ session }: { session: WorkspaceSession }) {
     { title: "Consolidate calendar proposals", description: "Proposals still being prepared", page: "Calendar", count: data.proposals.filter(p => p.status === "Proposed").length },
     { title: "Review annual plans", description: "Plans awaiting signatures", page: "Annual plans", count: data.annualPlans.filter(p => planStatus(p) === "Awaiting signature").length },
     { title: "Prepare project profiles", description: "Draft profiles requiring attention", page: "Project profiles", count: data.profiles.filter(p => p.status === "Draft").length },
+    { title: "Check training replies", description: "Participants who have not responded yet", page: "Attendance", count: data.seminars
+      .filter(record => data.trainings.some(training => training.id === record.trainingId && training.status === "Approved" && training.date >= today))
+      .reduce((count, record) => count + record.participants.filter(person => person.email && (person.rsvp ?? "Pending") === "Pending").length, 0) },
     { title: "Complete implementation tasks", description: "Open sessions with work to complete", page: "Training work", count:
       data.seminars.reduce((n, s) => n + s.tasks.filter(t => !t.done).length, 0) +
       data.trainings.filter(t => t.status === "Approved" && !data.seminars.some(s => s.trainingId === t.id)).length * implementationChecklist.length },
@@ -265,7 +268,7 @@ function Workspace({ session }: { session: WorkspaceSession }) {
           {allowed.includes("Project profiles") && <button className="primary" onClick={() => go("Project profiles")}>Open project profiles <Icon name="arrow" size={18}/></button>}</div>
         <TrainingDirectory items={sorted} onOpen={id => open("detail", id)}/>
       </> : page === "Project profiles" ? <ProjectProfiles profiles={data.profiles} onChange={v => update({ profiles: v })} plans={data.annualPlans}
-        proposals={data.proposals} trainings={data.trainings} speakers={data.speakers} onSchedule={p => open("schedule", 0, p)} onPlans={() => go("Annual plans")}/> :
+        proposals={data.proposals} trainings={data.trainings} speakers={data.speakers} assessments={data.assessments} onSchedule={p => open("schedule", 0, p)} onPlans={() => go("Annual plans")}/> :
       operationPages.includes(page) ? <Operations key={page} page={page} data={data} update={update} staffName={session.staff.name} allowed={allowed}
         onNavigate={go} trainingId={activeTrainingId} onTrainingIdChange={setActiveTrainingId}/> : null}
     </main>
